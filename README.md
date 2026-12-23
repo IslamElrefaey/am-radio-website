@@ -6,6 +6,7 @@ Interactive hardware documentation and 3D PCB showcase for **Team 23's Medium-Wa
 - **Lecturer:** Dr. Asem Alaa
 - **Teaching Assistants:** Sara Habo, Mikhail Nady Daoud
 
+
 ## What's Inside
 
 - **Overview:** Full-bleed Cycles macro hero, direct interactive 3D PCB inspector pop-up, 12-column multi-video bench highlight mosaic, and Team 23 & Faculty gallery.
