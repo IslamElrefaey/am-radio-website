@@ -106,16 +106,16 @@ export const FEATURED_AUDIO_ASSET: MediaAsset = {
   poster: assetUrl('media/m4/m4-dark-audio-showcase.poster.webp'),
   title: 'Dark-Room Radio Showcase',
   caption:
-    "Full 101-second showcase of Team 23's enclosed 9 V AM receiver tuning across live medium-wave stations with crisp loudspeaker audio while the color-coded 4-LED LM339 signal bar (D6 Red → D7 Orange → D8 Yellow → D9 Green) tracks carrier strength in real time.",
+    "Full 43-second showcase of Team 23's enclosed 9 V AM receiver tuning across live medium-wave stations with crisp loudspeaker audio while the color-coded 4-LED LM339 signal bar (D6 Red → D7 Orange → D8 Yellow → D9 Green) tracks carrier strength in real time.",
   badge: 'Featured Audio',
   bentoSpan: 'hero',
-  width: 848,
-  height: 478,
-  aspectRatio: 1.774,
-  durationSec: 100.9,
+  width: 960,
+  height: 540,
+  aspectRatio: 1.778,
+  durationSec: 42.6,
   hasAudio: true,
   audioFeatured: true,
-  sourceOrigin: 'Additional Assets/Milestone 4/important to add.mp4',
+  sourceOrigin: 'replace important.mp4',
 };
 
 /**
