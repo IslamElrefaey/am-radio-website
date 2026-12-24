@@ -82,15 +82,6 @@ This repository pairs a real **531–1602 kHz Tuned Radio-Frequency (TRF) AM rad
 - **Unified Single-Battery 9 V Bus & Isolation Jumpers (`J1`, `J2`, `OUT/IN`, `LEVEL`):** Consolidated separate multi-battery packs into one 9 V supply while keeping removable headers so individual stages can be isolated and calibrated independently on the bench.
 - **RF Stability & Etched PCB Transition:** Enforced a straight-line breadboard gap (`≥ 10` empty rows between `Q1` input and `Q2` output) during M2 prototyping, added the `100 µH` speaker-lead RF choke (`L3`) in M3, and transitioned to a rigid single-sided etched PCB with board-mounted `VC1` and a 4-color tuning bar (`D6`–`D9`) to eliminate stray breadboard capacitance and wiring feedback.
 
----
-
-## Local Run
-
-```bash
-npm install
-npm run dev      # Start local dev server
-npm run build    # Type-check and build production bundle
-```
 
 ---
 
