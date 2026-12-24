@@ -1,6 +1,7 @@
 import { useEffect, useId, type JSX, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { acquireModalPause } from '../../utils/proximityEngine';
 
 export interface InspectorModalProps {
   open: boolean;
@@ -30,10 +31,11 @@ export function InspectorModal({
   const titleId = useId();
   const subtitleId = useId();
 
-  // Lock background body scroll & handle Escape key while open
+  // Lock background body scroll, pause background animations/proximity, & handle Escape key while open
   useEffect(() => {
     if (!open) return;
 
+    const releaseModalPause = acquireModalPause();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
@@ -48,6 +50,7 @@ export function InspectorModal({
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
+      releaseModalPause();
     };
   }, [open, onClose]);
 
@@ -71,8 +74,8 @@ export function InspectorModal({
       <div
         className={`modal-panel-enter flex max-h-[85vh] w-full flex-col overflow-hidden rounded-2xl border border-white/[0.10] bg-[#121215] shadow-[0_24px_80px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.06)] ${SIZE_CLASSES[size]}`}
       >
-        {/* Sticky pure-monochrome modal header */}
-        <header className="sticky top-0 z-10 flex shrink-0 items-start justify-between gap-4 border-b border-white/[0.08] bg-[#121215]/95 px-5 py-4 backdrop-blur-md sm:px-6 sm:py-5">
+        {/* Sticky pure-monochrome modal header (95% opaque — no nested backdrop-blur during KaTeX scroll) */}
+        <header className="sticky top-0 z-10 flex shrink-0 items-start justify-between gap-4 border-b border-white/[0.08] bg-[#121215]/95 px-5 py-4 sm:px-6 sm:py-5">
           <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <h2

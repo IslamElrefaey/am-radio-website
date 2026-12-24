@@ -1,5 +1,4 @@
 import { useState, type JSX } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 
 export type NavPageId = 'home' | 'm1' | 'm2' | 'm3' | 'm4';
 
@@ -82,7 +81,6 @@ export function RadioEnclosureHud({
   className = '',
 }: RadioEnclosureHudProps): JSX.Element {
   const [hoveredLed, setHoveredLed] = useState<HudLedSpec | null>(null);
-  const prefersReducedMotion = useReducedMotion();
   const activeIdx = PAGE_INDEX[activePage];
   const isPeakLock = activePage === 'm4';
 
@@ -109,15 +107,18 @@ export function RadioEnclosureHud({
         title={led.tooltip}
         className="group relative flex h-6 w-4 cursor-pointer items-center justify-center rounded-md transition-transform duration-150 hover:scale-110"
       >
-        {/* Emerald peak-lock pulse ring on D9 when all 5 LEDs are illuminated */}
-        {isPeakLock && led.designator === 'D9' && !prefersReducedMotion && (
-          <motion.span
-            aria-hidden="true"
-            className="pointer-events-none absolute h-2.5 w-2.5 rounded-full border border-[#22C55E]"
-            initial={{ scale: 1, opacity: 0.7 }}
-            animate={{ scale: [1, 1.9, 1], opacity: [0.7, 0, 0.7] }}
-            transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-          />
+        {/* Emerald peak-lock halo + 2-cycle arrival pulse on D9 when all 5 LEDs are illuminated (0 idle style recalcs) */}
+        {isPeakLock && led.designator === 'D9' && (
+          <>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute h-3.5 w-3.5 rounded-full border border-[#22C55E]/35"
+            />
+            <span
+              aria-hidden="true"
+              className="hud-peak-pulse pointer-events-none absolute h-2.5 w-2.5 rounded-full border border-[#22C55E]"
+            />
+          </>
         )}
 
         {/* Physical circular LED glass dome */}

@@ -692,30 +692,58 @@ export function BreadboardVisual({ stage, className = '' }: BreadboardVisualProp
   }, []);
 
   const interactiveHandlers = (id: string) => ({
+    'data-part-id': id,
     role: 'button' as const,
     tabIndex: 0,
     style: { cursor: 'pointer', outline: 'none' },
     'aria-label': components.find((c) => c.id === id)?.name ?? id,
-    onMouseEnter: () => setHoveredId(id),
-    onMouseLeave: () => setHoveredId(null),
-    onClick: () => setSelectedId((prev) => (prev === id ? null : id)),
-    onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        setSelectedId((prev) => (prev === id ? null : id));
-      }
-    },
   });
+
+  const handleSvgMouseOver = (e: React.MouseEvent<SVGSVGElement>) => {
+    const partId =
+      (e.target as Element | null)?.closest<SVGGElement>('[data-part-id]')
+        ?.dataset.partId ?? null;
+    setHoveredId((prev) => (prev === partId ? prev : partId));
+  };
+
+  const handleSvgMouseLeave = () => {
+    setHoveredId((prev) => (prev === null ? prev : null));
+  };
+
+  const handleSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    const partId = (e.target as Element | null)?.closest<SVGGElement>(
+      '[data-part-id]',
+    )?.dataset.partId;
+    if (partId) {
+      setSelectedId((prev) => (prev === partId ? null : partId));
+    }
+  };
+
+  const handleSvgKeyDown = (e: React.KeyboardEvent<SVGSVGElement>) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const partId = (e.target as Element | null)?.closest<SVGGElement>(
+      '[data-part-id]',
+    )?.dataset.partId;
+    if (partId) {
+      e.preventDefault();
+      setSelectedId((prev) => (prev === partId ? null : partId));
+    }
+  };
 
   const isHighlighted = (id: string) => activeId === id;
 
   return (
-    <div className={`overflow-hidden bg-[#09090B] ${className}`}>
+    <div className={`flex h-full w-full flex-col overflow-hidden bg-[#09090B] ${className}`}>
       {/* SVG Canvas */}
-      <div className="relative overflow-x-auto bg-[#09090B] px-3 py-4 sm:px-5 sm:py-5">
+      <div className="relative flex h-full w-full flex-1 items-center justify-center overflow-hidden bg-[#09090B] p-3 sm:p-5">
         <svg
           viewBox="0 0 960 432"
-          className="block h-auto w-full min-w-[720px]"
+          preserveAspectRatio="xMidYMid meet"
+          onMouseOver={handleSvgMouseOver}
+          onMouseLeave={handleSvgMouseLeave}
+          onClick={handleSvgClick}
+          onKeyDown={handleSvgKeyDown}
+          className="block h-full w-full max-h-full max-w-full"
           role="img"
           aria-label={
             stage === 'm1'

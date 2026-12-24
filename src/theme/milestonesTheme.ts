@@ -20,6 +20,12 @@ export interface MilestoneThemeConfig {
   id: PageId;
   /** Short hardware channel code */
   code: 'OVW' | 'M1' | 'M2' | 'M3' | 'M4';
+  /** Two-digit instrument channel index for recessed navbar rail */
+  railIndex: '00' | '01' | '02' | '03' | '04';
+  /** Two-line technical label for recessed navbar rail */
+  railLabel: string;
+  /** Brightened high-legibility active text tint for recessed rail */
+  activeTint: string;
   /** Concise navigation bar label */
   navLabel: string;
   /** Full technical view title */
@@ -48,6 +54,9 @@ export interface MilestoneThemeConfig {
 
 export interface NavItemConfig {
   id: PageId;
+  railIndex: MilestoneThemeConfig['railIndex'];
+  railLabel: string;
+  activeTint: string;
   label: string;
   shortLabel: string;
   code: MilestoneThemeConfig['code'];
@@ -68,6 +77,9 @@ export const MILESTONE_THEMES: Record<PageId, MilestoneThemeConfig> = {
   home: {
     id: 'home',
     code: 'OVW',
+    railIndex: '00',
+    railLabel: 'Overview',
+    activeTint: '#60A5FA',
     navLabel: 'Overview',
     fullTitle: 'Medium-Wave AM Receiver Overview',
     shortStage: 'Unified 9 V Receiver · Team 23',
@@ -83,6 +95,9 @@ export const MILESTONE_THEMES: Record<PageId, MilestoneThemeConfig> = {
   m1: {
     id: 'm1',
     code: 'M1',
+    railIndex: '01',
+    railLabel: 'M1·Tuner',
+    activeTint: '#F87171',
     navLabel: 'M1',
     fullTitle: 'Tuner LC Tank & Envelope Detector',
     shortStage: '75T Coil · VC1 · 1N60P',
@@ -98,6 +113,9 @@ export const MILESTONE_THEMES: Record<PageId, MilestoneThemeConfig> = {
   m2: {
     id: 'm2',
     code: 'M2',
+    railIndex: '02',
+    railLabel: 'M2·RF',
+    activeTint: '#FB923C',
     navLabel: 'M2',
     fullTitle: "Board 1′ Two-Stage RF Amplifier",
     shortStage: '2× 2N3904 · Biased Detector',
@@ -113,6 +131,9 @@ export const MILESTONE_THEMES: Record<PageId, MilestoneThemeConfig> = {
   m3: {
     id: 'm3',
     code: 'M3',
+    railIndex: '03',
+    railLabel: 'M3·Audio',
+    activeTint: '#FACC15',
     navLabel: 'M3',
     fullTitle: 'Soldered Dot-Board & LM386 Audio Stage',
     shortStage: 'Dot-Board · LM386N-1 · 8 Ω',
@@ -128,6 +149,9 @@ export const MILESTONE_THEMES: Record<PageId, MilestoneThemeConfig> = {
   m4: {
     id: 'm4',
     code: 'M4',
+    railIndex: '04',
+    railLabel: 'M4·PCB',
+    activeTint: '#4ADE80',
     navLabel: 'M4',
     fullTitle: '4-LED Signal Meter & Unified 9 V PCB',
     shortStage: 'LM358 · LM339 · Final PCB',
@@ -147,6 +171,9 @@ export const NAV_ITEMS: readonly NavItemConfig[] = PAGE_ORDER.map((id) => {
   const theme = MILESTONE_THEMES[id];
   return {
     id: theme.id,
+    railIndex: theme.railIndex,
+    railLabel: theme.railLabel,
+    activeTint: theme.activeTint,
     label: theme.navLabel,
     shortLabel: theme.id === 'home' ? 'Overview' : theme.code,
     code: theme.code,
@@ -155,10 +182,6 @@ export const NAV_ITEMS: readonly NavItemConfig[] = PAGE_ORDER.map((id) => {
     stageHint: theme.shortStage,
   };
 });
-
-export function getThemeForPage(page: PageId): MilestoneThemeConfig {
-  return MILESTONE_THEMES[page];
-}
 
 export function getAdjacentPages(page: PageId): {
   prev: PageId | null;

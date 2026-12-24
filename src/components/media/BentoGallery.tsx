@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import { Maximize2, Play } from 'lucide-react';
 import type { MediaAsset } from '../../data/mediaManifest';
+import {
+  isAnyModalOpen,
+  registerProximityCard,
+  subscribeModalOpen,
+} from '../../utils/proximityEngine';
 import { CinemaLightbox } from './CinemaLightbox';
 
 export interface BentoGalleryProps {
@@ -12,8 +16,6 @@ export interface BentoGalleryProps {
   subtitle?: string;
   className?: string;
 }
-
-const REVEAL_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 interface GalleryTileProps {
   item: MediaAsset;
@@ -34,9 +36,39 @@ function GalleryTile({
 }: GalleryTileProps) {
   const tileRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [revealed, setRevealed] = useState(prefersReduced);
   const isAmbientMosaicVideo = variant === 'mosaic' && item.type === 'video';
 
-  // Ambient muted loop for mosaic video tiles, automatically paused offscreen to keep CPU cool
+  // Zero-leak one-shot scroll reveal replacing Framer Motion whileInView
+  useEffect(() => {
+    if (revealed) return;
+    const el = tileRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setRevealed(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setRevealed(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.12 },
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [revealed]);
+
+  // Join shared rAF outside-proximity border spotlight pool
+  useEffect(() => {
+    return registerProximityCard(tileRef.current);
+  }, []);
+
+  // Ambient muted loop for mosaic video tiles: started strictly via IntersectionObserver
+  // (no HTML autoPlay race), paused when offscreen or behind any open modal/lightbox.
   useEffect(() => {
     if (!isAmbientMosaicVideo) return;
     const video = videoRef.current;
@@ -48,38 +80,72 @@ function GalleryTile({
       return;
     }
 
+    let isIntersecting = false;
+
     const tryPlay = () => {
+      if (isAnyModalOpen()) return;
       const playPromise = video.play();
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch(() => {});
       }
     };
 
+    const syncPlayback = () => {
+      if (isIntersecting && !isAnyModalOpen()) {
+        tryPlay();
+      } else if (!video.paused) {
+        video.pause();
+      }
+    };
+
+    const unsubscribeModal = subscribeModalOpen(() => {
+      syncPlayback();
+    });
+
     if (typeof IntersectionObserver === 'undefined') {
-      tryPlay();
+      isIntersecting = true;
+      syncPlayback();
       return () => {
+        unsubscribeModal();
         video.pause();
       };
     }
 
     const observer = new IntersectionObserver(
       (entries) => {
-        const visible = entries[0]?.isIntersecting ?? false;
-        if (visible) {
-          tryPlay();
-        } else if (!video.paused) {
-          video.pause();
-        }
+        isIntersecting = entries[0]?.isIntersecting ?? false;
+        syncPlayback();
       },
       { threshold: 0.15, rootMargin: '80px' },
     );
 
     observer.observe(target);
     return () => {
+      unsubscribeModal();
       observer.disconnect();
       video.pause();
     };
   }, [isAmbientMosaicVideo, prefersReduced]);
+
+  // StrictMode-safe hardware video decoder release on true unmount (all video tiles)
+  useEffect(() => {
+    if (item.type !== 'video') return;
+    const video = videoRef.current;
+    if (!video) return;
+
+    return () => {
+      if (!video.paused) {
+        video.pause();
+      }
+      queueMicrotask(() => {
+        if (!video.isConnected) {
+          video.preload = 'none';
+          video.removeAttribute('src');
+          video.load();
+        }
+      });
+    };
+  }, [item.type]);
 
   const startHoverPreview = () => {
     if (item.type !== 'video' || isAmbientMosaicVideo || prefersReduced) return;
@@ -105,22 +171,23 @@ function GalleryTile({
         ? 'md:col-span-2'
         : 'md:col-span-1';
 
+  const revealDelayMs = Math.min(index * 60, 360);
+
   return (
-    <motion.div
+    <div
       ref={tileRef}
-      initial={prefersReduced ? false : { opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
-      transition={
+      style={
         prefersReduced
-          ? { duration: 0 }
+          ? undefined
           : {
-              duration: 0.55,
-              delay: Math.min(index * 0.06, 0.36),
-              ease: REVEAL_EASE,
+              opacity: revealed ? 1 : 0,
+              transform: revealed
+                ? 'translate3d(0, 0, 0)'
+                : 'translate3d(0, 20px, 0)',
+              transition: `opacity 550ms cubic-bezier(0.16, 1, 0.3, 1) ${revealDelayMs}ms, transform 550ms cubic-bezier(0.16, 1, 0.3, 1) ${revealDelayMs}ms`,
             }
       }
-      className={`group relative h-full min-h-[220px] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#09090B] transition-colors duration-300 hover:border-white/[0.16] ${tileSpanClass}`}
+      className={`hw-proximity-card group h-full min-h-[220px] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#09090B] transition-colors duration-200 hover:border-white/[0.16] ${tileSpanClass}`}
     >
       <button
         type="button"
@@ -139,7 +206,6 @@ function GalleryTile({
               ref={videoRef}
               src={item.src}
               poster={item.poster}
-              autoPlay={isAmbientMosaicVideo && !prefersReduced}
               muted
               loop
               playsInline
@@ -177,12 +243,12 @@ function GalleryTile({
 
         {/* Bottom-left short 2–4 word title ONLY */}
         <div className="absolute inset-x-0 bottom-0 z-10 px-4 pb-3.5 pt-8">
-          <h3 className="truncate font-display text-sm font-semibold tracking-[-0.02em] text-[#FAFAFA] sm:text-[15px]">
+          <h3 className="truncate font-display text-sm font-semibold tracking-[-0.015em] text-[#F4F1EA] sm:text-[15px]">
             {item.title}
           </h3>
         </div>
       </button>
-    </motion.div>
+    </div>
   );
 }
 
@@ -195,7 +261,20 @@ export function BentoGallery({
   className = '',
 }: BentoGalleryProps) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const prefersReduced = Boolean(useReducedMotion());
+  const [prefersReduced, setPrefersReduced] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    );
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = () => setPrefersReduced(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   // In milestone mode, only the first hero video spans 2 columns on desktop
   const heroVideoIndex = useMemo(
@@ -222,10 +301,10 @@ export function BentoGallery({
       {heading || eyebrow || subtitle ? (
         <div className="mb-8 flex flex-col gap-2.5">
           {eyebrow ? (
-            <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.08em] text-zinc-500">
+            <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.15em] text-zinc-500">
               <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: 'var(--accent-led)' }}
+                className="h-1.5 w-1.5 rounded-full transition-colors duration-400"
+                style={{ backgroundColor: 'var(--accent-hex)' }}
                 aria-hidden="true"
               />
               <span>{eyebrow}</span>
@@ -233,7 +312,7 @@ export function BentoGallery({
           ) : null}
 
           {heading ? (
-            <h2 className="font-display text-3xl font-bold tracking-[-0.03em] text-[#FAFAFA] sm:text-4xl">
+            <h2 className="font-display text-3xl font-bold tracking-[-0.025em] text-[#F4F1EA] sm:text-4xl">
               {heading}
             </h2>
           ) : null}

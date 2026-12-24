@@ -1,6 +1,5 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ChevronLeft,
   ChevronRight,
@@ -10,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import type { MediaAsset } from '../../data/mediaManifest';
+import { acquireModalPause } from '../../utils/proximityEngine';
 
 export interface CinemaLightboxProps {
   items: MediaAsset[];
@@ -17,8 +17,6 @@ export interface CinemaLightboxProps {
   onClose: () => void;
   onSelectIndex: (idx: number) => void;
 }
-
-const EXPO_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 function formatDuration(seconds?: number): string | null {
   if (seconds === undefined || !Number.isFinite(seconds)) return null;
@@ -34,17 +32,33 @@ export function CinemaLightbox({
   onClose,
   onSelectIndex,
 }: CinemaLightboxProps) {
-  const prefersReducedMotion = useReducedMotion();
-
   const isOpen =
     activeIndex !== null && activeIndex >= 0 && activeIndex < items.length;
   const activeItem = isOpen ? items[activeIndex] : null;
   const canNavigate = items.length > 1;
 
-  // Lock background scroll & handle keyboard controls while open
+  // StrictMode-safe hardware video decoder release on true DOM detach
+  const handleVideoRef = useCallback((video: HTMLVideoElement | null) => {
+    if (!video) return;
+    return () => {
+      if (!video.paused) {
+        video.pause();
+      }
+      queueMicrotask(() => {
+        if (!video.isConnected) {
+          video.preload = 'none';
+          video.removeAttribute('src');
+          video.load();
+        }
+      });
+    };
+  }, []);
+
+  // Lock background scroll, pause background animations/proximity, & handle keyboard controls while open
   useEffect(() => {
     if (!isOpen || activeIndex === null) return;
 
+    const releaseModalPause = acquireModalPause();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
@@ -65,49 +79,38 @@ export function CinemaLightbox({
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
+      releaseModalPause();
     };
   }, [isOpen, activeIndex, items.length, onClose, onSelectIndex]);
 
-  if (typeof document === 'undefined') {
+  if (!isOpen || !activeItem || activeIndex === null || typeof document === 'undefined') {
     return null;
   }
 
   const goPrev = () => {
-    if (activeIndex === null || items.length <= 1) return;
+    if (items.length <= 1) return;
     onSelectIndex((activeIndex - 1 + items.length) % items.length);
   };
 
   const goNext = () => {
-    if (activeIndex === null || items.length <= 1) return;
+    if (items.length <= 1) return;
     onSelectIndex((activeIndex + 1) % items.length);
   };
 
-  const durationLabel = activeItem
-    ? formatDuration(activeItem.durationSec)
-    : null;
+  const durationLabel = formatDuration(activeItem.durationSec);
 
   return createPortal(
-    <AnimatePresence>
-      {isOpen && activeItem && activeIndex !== null ? (
-        <motion.div
-          role="dialog"
-          aria-modal="true"
-          aria-label={activeItem.title}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={
-            prefersReducedMotion
-              ? { duration: 0.1 }
-              : { duration: 0.24, ease: EXPO_OUT }
-          }
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              onClose();
-            }
-          }}
-          className="fixed inset-0 z-50 flex flex-col justify-between bg-black/95 p-3 backdrop-blur-xl sm:p-6"
-        >
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={activeItem.title}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+      className="modal-backdrop-enter fixed inset-0 z-50 flex flex-col justify-between bg-black/95 p-3 backdrop-blur-xl sm:p-6"
+    >
           {/* Top instrument header bar */}
           <div className="mx-auto flex w-full max-w-[1360px] items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -188,19 +191,13 @@ export function CinemaLightbox({
               </button>
             ) : null}
 
-            <motion.div
+            <div
               key={activeItem.id}
-              initial={
-                prefersReducedMotion
-                  ? { opacity: 1 }
-                  : { opacity: 0, scale: 0.985 }
-              }
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.28, ease: EXPO_OUT }}
-              className="flex max-h-full w-full items-center justify-center px-12 sm:px-16"
+              className="modal-panel-enter flex max-h-full w-full items-center justify-center px-12 sm:px-16"
             >
               {activeItem.type === 'video' ? (
                 <video
+                  ref={handleVideoRef}
                   key={activeItem.id}
                   src={activeItem.src}
                   poster={activeItem.poster}
@@ -217,7 +214,7 @@ export function CinemaLightbox({
                   className="max-h-[64vh] w-auto max-w-full rounded-2xl border border-white/[0.10] bg-[#09090B] object-contain sm:max-h-[68vh]"
                 />
               )}
-            </motion.div>
+            </div>
 
             {canNavigate ? (
               <button
@@ -276,9 +273,7 @@ export function CinemaLightbox({
               ) : null}
             </div>
           </div>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>,
+    </div>,
     document.body,
   );
 }

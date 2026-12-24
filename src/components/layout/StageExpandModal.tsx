@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { acquireModalPause } from '../../utils/proximityEngine';
 
 export interface StageExpandModalProps {
   open: boolean;
@@ -90,10 +91,11 @@ export function StageExpandModal({
     dragStateRef.current = null;
   }, [open, enableZoomPan, title, eyebrow, childKey, childType]);
 
-  // Lock body scroll & handle Escape key while open
+  // Lock body scroll, pause background proximity/animations, & handle Escape key while open
   useEffect(() => {
     if (!open) return;
 
+    const releaseModalPause = acquireModalPause();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
@@ -108,6 +110,7 @@ export function StageExpandModal({
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
+      releaseModalPause();
     };
   }, [open, onClose]);
 
@@ -275,7 +278,7 @@ export function StageExpandModal({
               type="button"
               onClick={onClose}
               aria-label={`Close ${title}`}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/[0.12] bg-[#0C0C0E] px-3 py-1.5 font-mono text-xs text-zinc-300 transition-colors hover:border-white/25 hover:bg-[#16161A] hover:text-white"
+              className="hw-switch inline-flex cursor-pointer items-center gap-2 px-3 py-1.5 font-mono text-xs text-zinc-300"
             >
               <span className="hidden text-[11px] text-zinc-500 sm:inline">
                 ESC

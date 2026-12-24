@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 export interface InteractiveSchematicProps {
   milestone: 'm1' | 'm2' | 'm3' | 'm4';
@@ -440,7 +440,70 @@ export function InteractiveSchematic({ milestone, className = '' }: InteractiveS
     m4: null,
   });
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const animateFlow = true;
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  // Phase 5: Rapid ~350ms left-to-right SVG wire draw-on with subtle 0–90ms stagger
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const circuitRoot = svg.querySelector('[data-schematic-circuit="true"]');
+    if (!circuitRoot) return;
+
+    const candidates = circuitRoot.querySelectorAll<SVGGeometryElement>(
+      'path, line, polyline',
+    );
+    // Batched READ pass: collect all getBBox() measurements before any DOM mutations
+    const measured: Array<{ el: SVGGeometryElement; delayMs: number }> = [];
+
+    candidates.forEach((el) => {
+      if (
+        el.hasAttribute('data-signal-pulse') ||
+        el.hasAttribute('stroke-dasharray') ||
+        el.closest('[data-no-draw="true"]')
+      ) {
+        return;
+      }
+
+      let xStart = 0;
+      try {
+        const box = el.getBBox();
+        if (box.width < 1 && box.height < 1) return;
+        xStart = box.x;
+      } catch {
+        return;
+      }
+
+      const norm = Math.max(0, Math.min(1, xStart / 960));
+      measured.push({ el, delayMs: Math.round(norm * 90) });
+    });
+
+    // Batched WRITE pass: zero interleaved layout/SVG reflows
+    for (let i = 0; i < measured.length; i++) {
+      const { el, delayMs } = measured[i];
+      el.setAttribute('pathLength', '1');
+      el.style.setProperty('--sch-delay', `${delayMs}ms`);
+      el.classList.add('sch-draw-wire');
+    }
+
+    const cleanupTimer = window.setTimeout(() => {
+      for (let i = 0; i < measured.length; i++) {
+        const { el } = measured[i];
+        el.classList.remove('sch-draw-wire');
+        el.style.removeProperty('--sch-delay');
+      }
+    }, 520);
+
+    return () => {
+      window.clearTimeout(cleanupTimer);
+      for (let i = 0; i < measured.length; i++) {
+        const { el } = measured[i];
+        el.classList.remove('sch-draw-wire');
+        el.style.removeProperty('--sch-delay');
+      }
+    };
+  }, [milestone]);
 
   const selectedId = selectedByStage[milestone] ?? null;
   const activeId = hoveredId ?? selectedId;
@@ -457,49 +520,61 @@ export function InteractiveSchematic({ milestone, className = '' }: InteractiveS
   };
 
   const bind = (id: string) => ({
+    'data-part-id': id,
     role: 'button' as const,
     tabIndex: 0,
     style: { cursor: 'pointer', outline: 'none' },
     'aria-label': nodes.find((n) => n.id === id)?.label ?? id,
-    onMouseEnter: () => setHoveredId(id),
-    onMouseLeave: () => setHoveredId(null),
-    onClick: () => selectNode(id),
-    onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        selectNode(id);
-      }
-    },
   });
+
+  const handleSvgMouseOver = (e: React.MouseEvent<SVGSVGElement>) => {
+    const partId =
+      (e.target as Element | null)?.closest<SVGGElement>('[data-part-id]')
+        ?.dataset.partId ?? null;
+    setHoveredId((prev) => (prev === partId ? prev : partId));
+  };
+
+  const handleSvgMouseLeave = () => {
+    setHoveredId((prev) => (prev === null ? prev : null));
+  };
+
+  const handleSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    const partId = (e.target as Element | null)?.closest<SVGGElement>(
+      '[data-part-id]',
+    )?.dataset.partId;
+    if (partId) selectNode(partId);
+  };
+
+  const handleSvgKeyDown = (e: React.KeyboardEvent<SVGSVGElement>) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const partId = (e.target as Element | null)?.closest<SVGGElement>(
+      '[data-part-id]',
+    )?.dataset.partId;
+    if (partId) {
+      e.preventDefault();
+      selectNode(partId);
+    }
+  };
 
   const hi = (id: string) => activeId === id;
 
   return (
-    <div className={`overflow-hidden bg-[#09090B] ${className}`}>
+    <div className={`flex h-full w-full flex-col overflow-hidden bg-[#09090B] ${className}`}>
       {/* Drafting SVG Canvas */}
-      <div className="relative overflow-x-auto bg-[#09090B] px-3 py-4 sm:px-5 sm:py-5">
+      <div className="relative flex h-full w-full flex-1 items-center justify-center overflow-hidden bg-[#09090B] p-3 sm:p-5">
         <svg
+          ref={svgRef}
           viewBox="0 0 960 400"
-          className="block h-auto w-full min-w-[740px]"
+          preserveAspectRatio="xMidYMid meet"
+          data-schematic-active={activeId ? 'true' : undefined}
+          onMouseOver={handleSvgMouseOver}
+          onMouseLeave={handleSvgMouseLeave}
+          onClick={handleSvgClick}
+          onKeyDown={handleSvgKeyDown}
+          className="block h-full w-full max-h-full max-w-full"
           role="img"
           aria-label={`Interactive IEEE/IEC vector schematic for ${milestone.toUpperCase()}`}
         >
-          <style>{`
-            @keyframes schFlowDash {
-              from { stroke-dashoffset: 32; }
-              to { stroke-dashoffset: 0; }
-            }
-            .sch-flow-live {
-              stroke-dasharray: 6 10;
-              animation: schFlowDash 1.15s linear infinite;
-            }
-            @media (prefers-reduced-motion: reduce) {
-              .sch-flow-live {
-                animation: none !important;
-              }
-            }
-          `}</style>
-
           {/* Pure Carbon CAD background + hairline schematic drafting frame */}
           <rect x={0} y={0} width={960} height={400} fill="#000000" />
           <g stroke="rgba(255,255,255,0.035)" strokeWidth={1}>
@@ -516,7 +591,7 @@ export function InteractiveSchematic({ milestone, className = '' }: InteractiveS
           {/* M1 SCHEMATIC                                                   */}
           {/* ============================================================== */}
           {milestone === 'm1' && (
-            <g>
+            <g data-schematic-circuit="true">
               {/* Functional Stage Regions */}
               <g {...bind('m1-tank')}>
                 <rect
@@ -529,7 +604,7 @@ export function InteractiveSchematic({ milestone, className = '' }: InteractiveS
                   stroke={hi('m1-tank') ? 'var(--accent-led, #EF4444)' : 'rgba(255,255,255,0.08)'}
                   strokeDasharray="4 4"
                 />
-                <text x={58} y={72} className="font-mono text-[9.5px] font-bold tracking-wider" fill="#A1A1AA">
+                <text x={58} y={72} className="sch-symbols-fade font-mono text-[9.5px] font-bold tracking-wider" fill="#A1A1AA">
                   1 · INDUCTIVE FEED & LC TANK
                 </text>
               </g>
@@ -545,19 +620,23 @@ export function InteractiveSchematic({ milestone, className = '' }: InteractiveS
                   stroke={hi('m1-det') ? 'var(--accent-led, #EF4444)' : 'rgba(255,255,255,0.12)'}
                   strokeDasharray="4 4"
                 />
-                <text x={446} y={72} className="font-mono text-[9.5px] font-bold tracking-wider" fill="#A1A1AA">
+                <text x={446} y={72} className="sch-symbols-fade font-mono text-[9.5px] font-bold tracking-wider" fill="#A1A1AA">
                   2 · 1N60P ENVELOPE DETECTOR (τ = 49.5 µs)
                 </text>
               </g>
 
-              {/* Active Signal Flow Path */}
+              {/* Phase 6: Calm Live Signal Flow Pulse (LC Tank -> 1N60P Detector -> TP3) */}
               <path
-                d="M 218 140 L 408 140 L 560 140 L 826 140"
+                data-signal-pulse="true"
+                pathLength={1}
+                d="M 218 292 L 218 140 L 512 140 L 826 140"
                 fill="none"
-                stroke="var(--accent-led, #EF4444)"
+                stroke="var(--accent-hex, #EF4444)"
                 strokeWidth={2.5}
-                opacity={animateFlow ? 0.55 : 0.2}
-                className={animateFlow ? 'sch-flow-live' : undefined}
+                strokeLinecap="round"
+                opacity={0.72}
+                pointerEvents="none"
+                className="sch-signal-pulse"
               />
 
               {/* 5-Turn Test Loop + Source */}
@@ -650,15 +729,19 @@ export function InteractiveSchematic({ milestone, className = '' }: InteractiveS
           {/* M2 SCHEMATIC                                                   */}
           {/* ============================================================== */}
           {milestone === 'm2' && (
-            <g>
-              {/* Signal flow pulse */}
+            <g data-schematic-circuit="true">
+              {/* Phase 6: Calm Live Signal Flow Pulse (RV1 -> Q1 -> Q2 -> 1N4148 Detector -> LEVEL & OUT) */}
               <path
-                d="M 88 232 L 154 232 L 240 232 L 328 232 L 352 178 L 494 232 L 518 178 L 620 178 L 764 178 L 870 178"
+                data-signal-pulse="true"
+                pathLength={1}
+                d="M 68 188 L 154 188 L 154 232 L 350 232 L 350 180 L 416 180 L 416 232 L 526 232 L 526 178 L 882 178"
                 fill="none"
-                stroke="var(--accent-led, #F97316)"
+                stroke="var(--accent-hex, #F97316)"
                 strokeWidth={2.4}
-                opacity={animateFlow ? 0.55 : 0.2}
-                className={animateFlow ? 'sch-flow-live' : undefined}
+                strokeLinecap="round"
+                opacity={0.7}
+                pointerEvents="none"
+                className="sch-signal-pulse"
               />
 
               {/* Top Power Supply Bus: BATT -> D1 -> R1 -> V_R (C2 ∥ C1) */}
@@ -785,15 +868,19 @@ export function InteractiveSchematic({ milestone, className = '' }: InteractiveS
           {/* M3 SCHEMATIC                                                   */}
           {/* ============================================================== */}
           {milestone === 'm3' && (
-            <g>
-              {/* Signal Flow Pulse */}
+            <g data-schematic-circuit="true">
+              {/* Phase 6: Calm Live Signal Flow Pulse (Audio IN -> RV2 -> R7 -> LM386 -> Choke/C10 -> Speaker) */}
               <path
-                d="M 74 226 L 160 226 L 270 226 L 444 226 M 554 202 L 664 202 L 774 202 L 856 202"
+                data-signal-pulse="true"
+                pathLength={1}
+                d="M 74 204 L 142 204 L 142 226 L 444 226 L 554 202 L 858 202 L 858 242"
                 fill="none"
-                stroke="var(--accent-led, #EAB308)"
+                stroke="var(--accent-hex, #EAB308)"
                 strokeWidth={2.4}
-                opacity={animateFlow ? 0.55 : 0.2}
-                className={animateFlow ? 'sch-flow-live' : undefined}
+                strokeLinecap="round"
+                opacity={0.7}
+                pointerEvents="none"
+                className="sch-signal-pulse"
               />
 
               {/* Top Power Rail with ADDED D3 & ADDED C15 220µF */}
@@ -922,15 +1009,31 @@ export function InteractiveSchematic({ milestone, className = '' }: InteractiveS
           {/* M4 SCHEMATIC                                                   */}
           {/* ============================================================== */}
           {milestone === 'm4' && (
-            <g>
-              {/* Animated DC Meter Signal Flow: LEVEL -> U2:B -> v_M -> U3 LM339 */}
+            <g data-schematic-circuit="true">
+              {/* Phase 6: Calm Live Signal Flow Pulse (LEVEL -> LM358 Zero-Subtractor -> v_M -> LM339 4-LED Ladder) */}
               <path
-                d="M 278 270 L 386 270 L 424 270 M 498 252 L 580 252 L 664 252 M 664 114 L 664 330"
+                data-signal-pulse="true"
+                pathLength={1}
+                d="M 278 270 L 424 270 L 498 252 L 664 252 L 664 128 L 734 120 L 794 120"
                 fill="none"
-                stroke="var(--accent-led, #22C55E)"
+                stroke="var(--accent-hex, #22C55E)"
                 strokeWidth={2.4}
-                opacity={animateFlow ? 0.55 : 0.2}
-                className={animateFlow ? 'sch-flow-live' : undefined}
+                strokeLinecap="round"
+                opacity={0.72}
+                pointerEvents="none"
+                className="sch-signal-pulse"
+              />
+              <path
+                data-signal-pulse="true"
+                pathLength={1}
+                d="M 278 270 L 424 270 L 498 252 L 664 252 L 664 308 L 734 300 L 794 300"
+                fill="none"
+                stroke="var(--accent-hex, #22C55E)"
+                strokeWidth={2}
+                strokeLinecap="round"
+                opacity={0.56}
+                pointerEvents="none"
+                className="sch-signal-pulse-secondary"
               />
 
               {/* Top Unified 9 V Rail + J1/J2 + D1/D3/D4 + C15 Architecture Bar */}

@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import katex from 'katex';
 import {
   ArrowDown,
@@ -17,6 +16,17 @@ import { InteractiveSchematic } from '../components/schematics/InteractiveSchema
 import { MeasurementTable } from '../components/data/MeasurementTable';
 import { InspectorModal } from '../components/layout/InspectorModal';
 import { StageExpandModal } from '../components/layout/StageExpandModal';
+import {
+  LabSpecCard,
+  ScrollReveal,
+  ShowcaseCrosshairs,
+  useProximityCard,
+} from '../components/layout/LabPrimitives';
+import {
+  SlidingSegmentedControl,
+  type SlidingToggleOption,
+} from '../components/layout/SlidingRail';
+import { ScrambleText } from '../components/layout/ScrambleText';
 import { BentoGallery } from '../components/media/BentoGallery';
 import { getMilestoneById } from '../data/radioData';
 import { getMeasurementsForMilestone } from '../data/measurements';
@@ -24,8 +34,6 @@ import { ESP32_TEST_ASSET, MEDIA_MANIFEST } from '../data/mediaManifest';
 
 type StageView = 'dotboard' | 'schematic';
 type ActiveModal = null | 'measurements' | 'notes';
-
-const REVEAL_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 function FormulaBlock({ latex }: { latex: string }) {
   const html = useMemo(
@@ -45,47 +53,34 @@ export function Milestone3Page() {
   const [showTraces, setShowTraces] = useState<boolean>(true);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [isExpanded, setIsExpanded] = useState(false);
-  const prefersReduced = Boolean(useReducedMotion());
+  const showcaseRef = useProximityCard<HTMLDivElement>();
 
   const milestone = getMilestoneById('m3');
   const measurements = getMeasurementsForMilestone('m3');
 
-  const stageToggleTabs = (
-    <div
-      role="tablist"
-      aria-label="Milestone 3 hardware view"
-      className="inline-flex items-center gap-1"
-    >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={stageView === 'dotboard'}
-        onClick={() => setStageView('dotboard')}
-        className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition-colors ${
-          stageView === 'dotboard'
-            ? 'border border-white/[0.14] bg-[#16161A] text-[#FAFAFA]'
-            : 'border border-transparent text-zinc-400 hover:text-[#FAFAFA]'
-        }`}
-      >
-        <Cpu className="h-3.5 w-3.5" strokeWidth={1.75} />
-        <span>Dot-Board</span>
-      </button>
+  const stageOptions = useMemo<readonly SlidingToggleOption<StageView>[]>(
+    () => [
+      {
+        id: 'dotboard',
+        label: 'Dot-Board',
+        icon: <Cpu className="h-3.5 w-3.5" strokeWidth={1.75} />,
+      },
+      {
+        id: 'schematic',
+        label: 'Schematic',
+        icon: <CircuitBoard className="h-3.5 w-3.5" strokeWidth={1.75} />,
+      },
+    ],
+    [],
+  );
 
-      <button
-        type="button"
-        role="tab"
-        aria-selected={stageView === 'schematic'}
-        onClick={() => setStageView('schematic')}
-        className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition-colors ${
-          stageView === 'schematic'
-            ? 'border border-white/[0.14] bg-[#16161A] text-[#FAFAFA]'
-            : 'border border-transparent text-zinc-400 hover:text-[#FAFAFA]'
-        }`}
-      >
-        <CircuitBoard className="h-3.5 w-3.5" strokeWidth={1.75} />
-        <span>Schematic</span>
-      </button>
-    </div>
+  const stageToggleTabs = (
+    <SlidingSegmentedControl
+      ariaLabel="Milestone 3 hardware view"
+      options={stageOptions}
+      value={stageView}
+      onChange={setStageView}
+    />
   );
 
   const handleJumpToEspVideo = () => {
@@ -99,20 +94,23 @@ export function Milestone3Page() {
 
   return (
     <div className="mx-auto w-[94vw] max-w-[1600px] pt-12 pb-16">
-      {/* Pure-Black Editorial Header (Zero Boxed Briefs) */}
+      {/* Pure-Black Editorial Header */}
       <header className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0 max-w-3xl">
-          <p className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.12em] text-zinc-500">
+          <p className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-zinc-500">
             <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: 'var(--accent-led)' }}
+              className="h-2 w-2 rounded-full transition-colors duration-400"
+              style={{
+                backgroundColor: 'var(--accent-hex)',
+                boxShadow: '0 0 8px var(--accent-hex)',
+              }}
               aria-hidden="true"
             />
-            <span>M3 · LAB4 PART B</span>
+            <ScrambleText text="M3 · LAB4 PART B" />
           </p>
 
           <h1
-            className="mt-3 font-display font-bold leading-[1.08] tracking-[-0.03em] text-[#FAFAFA]"
+            className="mt-3 font-display font-bold leading-[1.08] tracking-[-0.025em] text-[#F4F1EA]"
             style={{ fontSize: 'clamp(2.25rem, 3.8vw, 3.5rem)' }}
           >
             Soldered Dot-Board &amp; LM386 Audio
@@ -129,16 +127,20 @@ export function Milestone3Page() {
           <button
             type="button"
             onClick={() => setActiveModal('measurements')}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/[0.12] bg-[#0C0C0E] px-4 py-2.5 text-[15px] font-medium text-[#E4E4E7] transition-colors hover:border-white/25 hover:bg-[#16161A]"
+            className="hw-switch-primary inline-flex cursor-pointer items-center gap-2 px-4 py-2.5 text-[15px] font-medium"
           >
-            <ClipboardList className="h-4 w-4 text-zinc-400" strokeWidth={1.75} />
+            <ClipboardList
+              className="h-4 w-4 transition-colors duration-400"
+              style={{ color: 'var(--accent-hex)' }}
+              strokeWidth={1.75}
+            />
             <span>Measurements</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveModal('notes')}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/[0.12] bg-[#0C0C0E] px-4 py-2.5 text-[15px] font-medium text-[#E4E4E7] transition-colors hover:border-white/25 hover:bg-[#16161A]"
+            className="hw-switch inline-flex cursor-pointer items-center gap-2 px-4 py-2.5 text-[15px] font-medium"
           >
             <BookOpen className="h-4 w-4 text-zinc-400" strokeWidth={1.75} />
             <span>Engineering Notes</span>
@@ -146,23 +148,19 @@ export function Milestone3Page() {
         </div>
       </header>
 
-      {/* Balanced 12-Column Split Hardware Stage & Borderless Key-Value Stack */}
-      <motion.section
+      {/* Balanced 12-Column Split Hardware Stage & Precision Spec Stack */}
+      <ScrollReveal
+        as="section"
         aria-label="Milestone 3 Interactive Hardware Showcase"
-        initial={prefersReduced ? false : { opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.12 }}
-        transition={
-          prefersReduced
-            ? { duration: 0 }
-            : { duration: 0.55, ease: REVEAL_EASE }
-        }
-        className="mt-10 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8"
+        className="mt-10 grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8"
       >
-        {/* Left (8 cols): Resend Showcase Frame */}
-        <div className="flex flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-[#09090B] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] lg:col-span-8">
+        {/* Left (8 cols): Clean Flat Neutral #09090B Showcase Frame + 4-Corner Crosshairs + Proximity Border */}
+        <div
+          ref={showcaseRef}
+          className="hw-proximity-card flex flex-col overflow-hidden rounded-2xl border border-white/[0.10] bg-[#09090B] lg:col-span-8"
+        >
           {/* Slim 44px Control Bar */}
-          <div className="flex min-h-[44px] items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-1.5">
+          <div className="flex min-h-[48px] shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-1.5">
             {stageToggleTabs}
 
             <div className="flex items-center gap-2.5">
@@ -171,10 +169,13 @@ export function Milestone3Page() {
                   type="button"
                   onClick={() => setShowTraces((v) => !v)}
                   aria-pressed={showTraces}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#0C0C0E] px-2.5 py-1 font-mono text-xs text-[#E4E4E7] transition-colors hover:border-white/25 hover:bg-[#16161A] hover:text-[#FAFAFA]"
+                  className="hw-switch inline-flex cursor-pointer items-center gap-1.5 px-2.5 py-1 font-mono text-xs uppercase tracking-[0.1em]"
                 >
                   {showTraces ? (
-                    <Eye className="h-3.5 w-3.5 text-[#EAB308]" />
+                    <Eye
+                      className="h-3.5 w-3.5 transition-colors duration-400"
+                      style={{ color: 'var(--accent-hex)' }}
+                    />
                   ) : (
                     <EyeOff className="h-3.5 w-3.5 text-[#71717A]" />
                   )}
@@ -187,77 +188,83 @@ export function Milestone3Page() {
                 onClick={() => setIsExpanded(true)}
                 title="Expand Fullscreen"
                 aria-label="Expand Fullscreen"
-                className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/[0.12] bg-[#0C0C0E] p-1.5 text-zinc-300 transition-colors hover:border-white/25 hover:bg-[#16161A] hover:text-white"
+                className="hw-switch inline-flex cursor-pointer items-center justify-center p-1.5 text-zinc-300 hover:text-[#F4F1EA]"
               >
                 <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.75} />
               </button>
             </div>
           </div>
 
-          {/* Flush Interactive Hardware Stage */}
-          <div className="flex min-h-[380px] flex-1 flex-col justify-center">
-            {stageView === 'dotboard' ? (
-              <DotBoardVisual showTraces={showTraces} />
-            ) : (
-              <InteractiveSchematic milestone="m3" />
-            )}
+          {/* Locked-height Interactive Hardware Stage (0px shift across views, 200ms crossfade + micro-scale) */}
+          <div className="relative h-[340px] w-full overflow-hidden bg-[#09090B] sm:h-[400px] lg:h-[450px]">
+            <ShowcaseCrosshairs />
+            <div key={stageView} className="stage-view-enter h-full w-full">
+              {isExpanded ? (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#09090B] font-mono text-xs text-zinc-500">
+                  <span>
+                    {stageView === 'dotboard'
+                      ? 'Inspecting M3 Dot-Board in Fullscreen'
+                      : 'Inspecting M3 Schematic in Fullscreen'}
+                  </span>
+                </div>
+              ) : stageView === 'dotboard' ? (
+                <DotBoardVisual showTraces={showTraces} />
+              ) : (
+                <InteractiveSchematic milestone="m3" />
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Right (4 cols): 3 Ultra-Clean Borderless Key-Value Sections */}
-        <div className="flex flex-col justify-center divide-y divide-white/[0.08] lg:col-span-4 lg:pl-2">
-          <div className="py-5 first:pt-0">
-            <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-zinc-500">
-              100 <span className="normal-case">µH</span> Choke + Zobel · 8 Ω
-            </p>
-            <h2 className="mt-1.5 font-display text-lg font-semibold tracking-[-0.02em] text-[#FAFAFA]">
-              LM386N-1 · Gain 200 (46 dB)
-            </h2>
-            <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-400">
-              Audio power stage with input 7.23 kHz LPF and output choke/Zobel
-              stopping speaker-lead RF feedback into L1.
-            </p>
-          </div>
+        {/* Right (4 cols): Top-aligned 3 Precision Numbered Spec Cards (compact rhythm aligned with Dot-Board bottom) */}
+        <div className="flex flex-col gap-2.5 lg:col-span-4">
+          <LabSpecCard
+            compact
+            index="01"
+            eyebrow={
+              <>
+                100 <span className="normal-case">µH</span> Choke + Zobel · 8 Ω
+              </>
+            }
+            title="LM386N-1 · Gain 200 (46 dB)"
+            description="Audio power stage with input 7.23 kHz LPF and output choke/Zobel stopping speaker-lead RF feedback into L1."
+          />
 
-          <div className="py-5">
-            <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-zinc-500">
-              Soldered M2 + M3 · C15 220 <span className="normal-case">µF</span>
-            </p>
-            <h2 className="mt-1.5 font-display text-lg font-semibold tracking-[-0.02em] text-[#FAFAFA]">
-              Unified Dot-Board · Added D3
-            </h2>
-            <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-400">
-              Compact hand-soldered perfboard integrating Board 1′ and audio
-              drive with D3 reverse-polarity protection.
-            </p>
-          </div>
+          <LabSpecCard
+            compact
+            index="02"
+            eyebrow={
+              <>
+                Soldered M2 + M3 · C15 220 <span className="normal-case">µF</span>
+              </>
+            }
+            title="Unified Dot-Board · Added D3"
+            description="Compact hand-soldered perfboard integrating Board 1′ and audio drive with D3 reverse-polarity protection."
+          />
 
-          <div className="py-5 last:pb-0">
-            <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-zinc-500">
-              Local AM Carrier Inside College Walls
-            </p>
-            <h2 className="mt-1.5 font-display text-lg font-semibold tracking-[-0.02em] text-[#FAFAFA]">
-              ESP32 Indoor TX · Bench Test
-            </h2>
-            <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-400">
-              Concrete blocks outdoor MW broadcasts indoors, so Team 23 injected
-              a local ESP32 AM signal at the bench.
-            </p>
-            <button
-              type="button"
-              onClick={handleJumpToEspVideo}
-              className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-lg font-mono text-xs font-medium text-[#FAFAFA] underline decoration-white/25 underline-offset-4 transition-colors hover:decoration-[#EAB308]"
-            >
-              <span>Jump to ESP32 Test Video</span>
-              <ArrowDown
-                className="h-3.5 w-3.5"
-                style={{ color: 'var(--accent-led)' }}
-                strokeWidth={2}
-              />
-            </button>
-          </div>
+          <LabSpecCard
+            compact
+            index="03"
+            eyebrow="Local AM Carrier Indoors"
+            title="ESP32 Indoor TX · Bench Test"
+            description="Concrete blocks outdoor MW broadcasts indoors, so Team 23 injected a local ESP32 AM signal at the bench."
+            footer={
+              <button
+                type="button"
+                onClick={handleJumpToEspVideo}
+                className="hw-nav-switch inline-flex cursor-pointer items-center gap-1.5 px-1.5 py-0.5 font-mono text-[11.5px] font-medium uppercase tracking-[0.12em] text-[#F4F1EA] underline decoration-white/25 underline-offset-4 hover:decoration-[#EAB308]"
+              >
+                <span>Jump to ESP32 Test Video</span>
+                <ArrowDown
+                  className="h-3.5 w-3.5 transition-colors duration-400"
+                  style={{ color: 'var(--accent-hex)' }}
+                  strokeWidth={2}
+                />
+              </button>
+            }
+          />
         </div>
-      </motion.section>
+      </ScrollReveal>
 
       {/* Milestone Gallery (Leads with Annotated ESP32 TX Video) */}
       <div id="m3-gallery" className="mt-14 scroll-mt-20">
@@ -406,7 +413,7 @@ export function Milestone3Page() {
                 type="button"
                 onClick={() => setShowTraces((v) => !v)}
                 aria-pressed={showTraces}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#0C0C0E] px-2.5 py-1.5 font-mono text-xs text-[#E4E4E7] transition-colors hover:border-white/25 hover:bg-[#16161A] hover:text-[#FAFAFA]"
+                className="hw-switch inline-flex cursor-pointer items-center gap-1.5 px-2.5 py-1.5 font-mono text-xs uppercase tracking-[0.1em]"
               >
                 {showTraces ? (
                   <Eye className="h-3.5 w-3.5 text-[#EAB308]" />
@@ -419,7 +426,7 @@ export function Milestone3Page() {
           </div>
         }
       >
-        <div key={stageView} className="mx-auto w-full max-w-[1320px]">
+        <div key={stageView} className="stage-view-enter mx-auto h-[72vh] w-full max-w-[1360px]">
           {stageView === 'dotboard' ? (
             <DotBoardVisual showTraces={showTraces} />
           ) : (

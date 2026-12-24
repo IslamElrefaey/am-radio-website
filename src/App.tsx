@@ -1,4 +1,11 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  startTransition,
+  useCallback,
+  useEffect,
+  useState,
+} from 'react';
 import { PageShell } from './components/layout/PageShell';
 import { RadioEnclosureHud } from './components/hud/RadioEnclosureHud';
 import { MILESTONE_THEMES, type PageId } from './theme/milestonesTheme';
@@ -69,17 +76,22 @@ function Milestone4Fallback() {
 }
 
 export function App() {
-  const [activePage, setActivePage] = useState<PageId>(() =>
-    typeof window !== 'undefined'
-      ? parseHashToPage(window.location.hash)
-      : 'home',
-  );
+  const initialPage =
+    typeof window !== 'undefined' ? parseHashToPage(window.location.hash) : 'home';
+
+  // Immediate visual route state (Navbar glide, active text tint, LED HUD, top halo start on frame 1)
+  const [activePage, setActivePage] = useState<PageId>(initialPage);
+  // Concurrent-transitioned page content so heavy M4 3D PCB mounting never freezes the 300ms glide
+  const [renderedPage, setRenderedPage] = useState<PageId>(initialPage);
 
   // Synchronize route state with browser hash changes and back/forward navigation
   useEffect(() => {
     const syncFromHash = () => {
       const next = parseHashToPage(window.location.hash);
       setActivePage((current) => (current === next ? current : next));
+      startTransition(() => {
+        setRenderedPage((current) => (current === next ? current : next));
+      });
     };
 
     window.addEventListener('hashchange', syncFromHash);
@@ -101,6 +113,9 @@ export function App() {
 
   const handleNavigate = useCallback((nextPage: PageId) => {
     setActivePage(nextPage);
+    startTransition(() => {
+      setRenderedPage(nextPage);
+    });
 
     if (typeof window !== 'undefined') {
       const targetHash = PAGE_TO_HASH[nextPage];
@@ -114,7 +129,7 @@ export function App() {
   }, []);
 
   const renderPage = () => {
-    switch (activePage) {
+    switch (renderedPage) {
       case 'home':
         return <HomePage onNavigate={handleNavigate} />;
       case 'm1':
@@ -135,8 +150,8 @@ export function App() {
   return (
     <PageShell
       activePage={activePage}
+      contentKey={renderedPage}
       onNavigate={handleNavigate}
-      hideFooter={activePage === 'home'}
       hudSlot={
         <RadioEnclosureHud
           activePage={activePage}

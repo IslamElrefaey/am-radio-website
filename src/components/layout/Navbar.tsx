@@ -5,6 +5,7 @@ import {
   NAV_ITEMS,
   type PageId,
 } from '../../theme/milestonesTheme';
+import { useSlidingIndicator } from './SlidingRail';
 
 export interface NavbarProps {
   activePage: PageId;
@@ -15,13 +16,12 @@ export interface NavbarProps {
 export function Navbar({ activePage, onNavigate, hudSlot }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const activeTheme = MILESTONE_THEMES[activePage];
+  const { railRef, setItemRef, rect, animate } = useSlidingIndicator(activePage);
 
-  // Close mobile drawer when active page changes
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [activePage]);
 
-  // Close mobile drawer on Escape
   useEffect(() => {
     if (!mobileMenuOpen) return;
 
@@ -43,73 +43,102 @@ export function Navbar({ activePage, onNavigate, hudSlot }: NavbarProps) {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-white/[0.08] bg-black/80 backdrop-blur-md">
+    <header className="sticky top-0 z-40 w-full border-b border-white/[0.08] bg-black/82 backdrop-blur-md">
       <div className="mx-auto flex h-16 w-[94vw] max-w-[1600px] items-center justify-between gap-3">
-        {/* Left: Clean geometric brand wordmark + muted mono TEAM 23 (no bordered pill) */}
+        {/* Left: Strictly pure text ONLY (zero logo, zero icon, zero dot) */}
         <button
           type="button"
           onClick={() => handleSelectPage('home')}
-          className="group flex min-w-0 shrink-0 cursor-pointer items-center gap-2.5 rounded-lg py-1.5 pr-1 text-left transition-opacity hover:opacity-90"
+          className="group flex min-w-0 shrink-0 cursor-pointer items-baseline gap-2.5 py-1.5 text-left transition-opacity hover:opacity-90"
           aria-label="MW-AM Receiver — Return to Overview"
         >
-          <span
-            className="h-2 w-2 shrink-0 rounded-full transition-colors duration-500"
-            style={{
-              backgroundColor: 'var(--accent-led)',
-              boxShadow: '0 0 8px var(--accent-led)',
-            }}
-            aria-hidden="true"
-          />
+          <span className="font-display text-sm font-semibold tracking-[0.03em] text-[#F4F1EA] sm:text-[15.5px]">
+            <span className="sm:hidden">MW-AM</span>
+            <span className="hidden sm:inline">MW-AM RECEIVER</span>
+          </span>
 
-          <span className="flex items-baseline gap-2.5">
-            <span className="font-display text-sm font-semibold tracking-[-0.02em] text-[#FAFAFA] sm:text-[15px]">
-              <span className="sm:hidden">MW-AM</span>
-              <span className="hidden sm:inline">MW-AM RECEIVER</span>
-            </span>
-
-            <span className="hidden font-mono text-xs tracking-[0.04em] text-zinc-500 sm:inline">
-              TEAM 23
-            </span>
+          <span className="hidden font-mono text-[11px] uppercase tracking-[0.15em] text-zinc-500 sm:inline">
+            TEAM 23
           </span>
         </button>
 
-        {/* Center: Minimal horizontal text links (NO pill container, zero layoutId) */}
+        {/* Center: Scaled-Up Recessed Hardware Switch Rail with Gliding Active Indicator */}
         <nav
           aria-label="Primary milestone navigation"
-          className="hidden items-center gap-1 md:flex"
+          className="hidden md:flex md:items-center"
         >
-          {NAV_ITEMS.map((item) => {
-            const isActive = item.id === activePage;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelectPage(item.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-200 ${
-                  isActive
-                    ? 'bg-white/[0.06] text-[#FAFAFA]'
-                    : 'text-[#A1A1AA] hover:bg-white/[0.03] hover:text-[#FAFAFA]'
-                }`}
-              >
-                {isActive ? (
-                  <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-500"
-                    style={{
-                      backgroundColor: item.ledColor,
-                      boxShadow: `0 0 6px ${item.ledColor}`,
-                    }}
-                    aria-hidden="true"
-                  />
-                ) : null}
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
+          <div
+            ref={railRef}
+            className="hw-recessed-rail h-[44px]"
+          >
+            {/* Single persistent gliding active indicator fill + 2px top inner LED bar (never re-keyed) */}
+            <div
+              aria-hidden="true"
+              className="hw-rail-glide"
+              style={{
+                opacity: rect.ready ? 1 : 0,
+                width: `${rect.width}px`,
+                transform: `translate3d(${rect.left}px, 0, 0)`,
+                transition: animate
+                  ? 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1), width 300ms cubic-bezier(0.22, 1, 0.36, 1)'
+                  : 'none',
+              }}
+            >
+              <div
+                className="hw-rail-glide-led"
+                style={{
+                  backgroundColor: activeTheme.ledColor,
+                  boxShadow: `0 1px 12px rgba(${activeTheme.ledRgb}, 0.78)`,
+                }}
+              />
+            </div>
+
+            {NAV_ITEMS.map((item, idx) => {
+              const isActive = item.id === activePage;
+              return (
+                <button
+                  key={item.id}
+                  ref={setItemRef(item.id)}
+                  type="button"
+                  onClick={() => handleSelectPage(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`hw-rail-segment flex h-full cursor-pointer items-center justify-center bg-transparent px-3.5 text-left lg:px-4 ${
+                    idx > 0 ? 'border-l border-white/[0.08]' : ''
+                  } ${
+                    isActive
+                      ? ''
+                      : 'text-zinc-400 hover:bg-white/[0.025] hover:text-[#F4F1EA]'
+                  }`}
+                >
+                  <span className="hw-rail-inner flex-col items-start justify-center gap-0.5 leading-none">
+                    <span
+                      className="font-mono text-[10px] font-medium tracking-[0.14em] tabular-nums transition-colors duration-200"
+                      style={{
+                        color: isActive ? item.activeTint : '#71717A',
+                        opacity: isActive ? 0.92 : 1,
+                      }}
+                    >
+                      {item.railIndex}
+                    </span>
+                    <span
+                      className="font-mono text-[12px] font-medium tracking-[0.04em] whitespace-nowrap transition-colors duration-200"
+                      style={isActive ? { color: item.activeTint } : undefined}
+                    >
+                      {item.railLabel}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </nav>
 
-        {/* Right: Single mounted HUD slot + crisp rounded-lg mobile drawer trigger */}
-        <div className="flex min-w-0 shrink-0 items-center justify-end gap-2">
+        {/* Right: Muted band readout + compact 5-LED indicator pill + mobile menu trigger */}
+        <div className="flex min-w-0 shrink-0 items-center justify-end gap-3">
+          <span className="hidden font-mono text-[11px] tracking-[0.14em] text-zinc-500 tabular-nums xl:inline-block">
+            531–1602 kHz
+          </span>
+
           {hudSlot ? (
             <div className="flex min-w-0 shrink-0 items-center">{hudSlot}</div>
           ) : null}
@@ -124,14 +153,12 @@ export function Navbar({ activePage, onNavigate, hudSlot }: NavbarProps) {
                 ? 'Close milestone navigation menu'
                 : 'Open milestone navigation menu'
             }
-            className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-white/[0.12] bg-[#0C0C0E] px-2.5 text-[#FAFAFA] transition-colors hover:border-white/25 hover:bg-[#16161A] md:hidden"
+            className="hw-switch inline-flex h-8 cursor-pointer items-center gap-2 px-2.5 text-[#F4F1EA] md:hidden"
           >
             <span
-              className="h-1.5 w-1.5 rounded-full"
-              style={{ backgroundColor: activeTheme.ledColor }}
-              aria-hidden="true"
-            />
-            <span className="font-mono text-xs font-medium text-[#FAFAFA]">
+              className="font-mono text-xs font-medium uppercase tracking-[0.12em]"
+              style={{ color: activeTheme.activeTint }}
+            >
               {activeTheme.code}
             </span>
             {mobileMenuOpen ? (
@@ -151,8 +178,8 @@ export function Navbar({ activePage, onNavigate, hudSlot }: NavbarProps) {
           className="border-t border-white/[0.08] bg-[#09090B]/95 py-3 backdrop-blur-xl md:hidden"
         >
           <div className="mx-auto w-[94vw] max-w-[1600px] space-y-1.5">
-            <div className="flex items-center justify-between px-1 pb-1.5 font-mono text-xs text-zinc-500">
-              <span>TEAM 23 · ELEG103</span>
+            <div className="flex items-center justify-between px-1 pb-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+              <span>TEAM 23 · 531–1602 kHz</span>
               <span>{activeTheme.ledName}</span>
             </div>
 
@@ -164,30 +191,35 @@ export function Navbar({ activePage, onNavigate, hudSlot }: NavbarProps) {
                   type="button"
                   onClick={() => handleSelectPage(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex w-full cursor-pointer items-center justify-between rounded-lg border px-3.5 py-2.5 text-left transition-colors ${
+                  className={`hw-nav-switch flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-left ${
                     isActive
-                      ? 'border-white/[0.16] bg-white/[0.06] text-[#FAFAFA]'
-                      : 'border-white/[0.06] bg-[#0C0C0E] text-[#A1A1AA] hover:border-white/[0.14] hover:bg-[#16161A] hover:text-[#FAFAFA]'
+                      ? ''
+                      : 'border-white/[0.07] bg-[#0C0C0E] text-[#A1A1AA] hover:text-[#F4F1EA]'
                   }`}
                 >
-                  <span className="flex items-center gap-2.5">
+                  <span className="flex items-center gap-3">
                     <span
-                      className="h-2 w-2 shrink-0 rounded-full"
+                      className="font-mono text-[11px] font-medium tracking-[0.14em] tabular-nums"
                       style={{
-                        backgroundColor: item.ledColor,
-                        opacity: isActive ? 1 : 0.4,
+                        color: isActive ? item.activeTint : '#71717A',
                       }}
-                      aria-hidden="true"
-                    />
-                    <span className="font-display text-sm font-semibold text-[#FAFAFA]">
-                      {item.label}
+                    >
+                      {item.railIndex}
                     </span>
-                    <span className="font-mono text-xs text-[#A1A1AA]">
+                    <span
+                      className="font-mono text-sm font-medium"
+                      style={{
+                        color: isActive ? item.activeTint : '#F4F1EA',
+                      }}
+                    >
+                      {item.railLabel}
+                    </span>
+                    <span className="font-mono text-xs text-zinc-500">
                       {item.stageHint}
                     </span>
                   </span>
 
-                  <span className="font-mono text-xs text-zinc-500">
+                  <span className="font-mono text-xs uppercase tracking-[0.12em] text-zinc-500">
                     {item.ledDesignator}
                   </span>
                 </button>

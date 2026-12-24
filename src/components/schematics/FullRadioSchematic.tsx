@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState, type JSX } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 
 export type FullSchematicZone = 'all' | 'm1' | 'm2' | 'm3' | 'm4';
@@ -365,6 +365,70 @@ export function FullRadioSchematic({
   const [isDragging, setIsDragging] = useState(false);
 
   const viewportRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  // Phase 5: Rapid ~350ms left-to-right SVG wire draw-on with subtle 0–90ms stagger
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const circuitRoot = svg.querySelector('[data-schematic-circuit="true"]');
+    if (!circuitRoot) return;
+
+    const candidates = circuitRoot.querySelectorAll<SVGGeometryElement>(
+      'path, line, polyline',
+    );
+    // Batched READ pass: collect all getBBox() measurements before any DOM mutations
+    const measured: Array<{ el: SVGGeometryElement; delayMs: number }> = [];
+
+    candidates.forEach((el) => {
+      if (
+        el.hasAttribute('data-signal-pulse') ||
+        el.hasAttribute('stroke-dasharray') ||
+        el.closest('[data-no-draw="true"]')
+      ) {
+        return;
+      }
+
+      let xStart = 0;
+      try {
+        const box = el.getBBox();
+        if (box.width < 1 && box.height < 1) return;
+        xStart = box.x;
+      } catch {
+        return;
+      }
+
+      const norm = Math.max(0, Math.min(1, xStart / 1560));
+      measured.push({ el, delayMs: Math.round(norm * 90) });
+    });
+
+    // Batched WRITE pass: zero interleaved layout/SVG reflows
+    for (let i = 0; i < measured.length; i++) {
+      const { el, delayMs } = measured[i];
+      el.setAttribute('pathLength', '1');
+      el.style.setProperty('--sch-delay', `${delayMs}ms`);
+      el.classList.add('sch-draw-wire');
+    }
+
+    const cleanupTimer = window.setTimeout(() => {
+      for (let i = 0; i < measured.length; i++) {
+        const { el } = measured[i];
+        el.classList.remove('sch-draw-wire');
+        el.style.removeProperty('--sch-delay');
+      }
+    }, 520);
+
+    return () => {
+      window.clearTimeout(cleanupTimer);
+      for (let i = 0; i < measured.length; i++) {
+        const { el } = measured[i];
+        el.classList.remove('sch-draw-wire');
+        el.style.removeProperty('--sch-delay');
+      }
+    };
+  }, []);
   const dragRef = useRef<{
     active: boolean;
     pointerId: number;
@@ -477,10 +541,27 @@ export function FullRadioSchematic({
   };
 
   const bindHover = (id: string) => ({
-    onMouseEnter: () => setHoveredId(id),
-    onMouseLeave: () => setHoveredId(null),
+    'data-part-id': id,
     style: { cursor: 'pointer' },
   });
+
+  const handleSvgMouseOver = (e: React.MouseEvent<SVGSVGElement>) => {
+    const partId =
+      (e.target as Element | null)?.closest<SVGGElement>('[data-part-id]')
+        ?.dataset.partId ?? null;
+    setHoveredId((prev) => (prev === partId ? prev : partId));
+  };
+
+  const handleSvgMouseLeave = () => {
+    setHoveredId((prev) => (prev === null ? prev : null));
+  };
+
+  const handleSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    const zoneId = (e.target as Element | null)?.closest<SVGGElement>(
+      '[data-zone-id]',
+    )?.dataset.zoneId as Exclude<FullSchematicZone, 'all'> | undefined;
+    if (zoneId) toggleZone(zoneId);
+  };
 
   const activeTip = hoveredId ? TOOLTIPS[hoveredId] ?? null : null;
 
@@ -602,7 +683,13 @@ export function FullRadioSchematic({
           }}
         >
           <svg
+            ref={svgRef}
             viewBox="0 0 1560 760"
+            preserveAspectRatio="xMidYMid meet"
+            data-schematic-active={hoveredId || activeZone !== 'all' ? 'true' : undefined}
+            onMouseOver={handleSvgMouseOver}
+            onMouseLeave={handleSvgMouseLeave}
+            onClick={handleSvgClick}
             className="h-full w-full max-h-full max-w-full"
             role="img"
             aria-label="Complete interactive vector schematic of Team 23 Unified 9V AM Radio combining M1, M2, M3, and M4"
@@ -624,9 +711,9 @@ export function FullRadioSchematic({
               return (
                 <g
                   key={zKey}
+                  data-zone-id={zKey}
                   opacity={zoneOpacity(zKey)}
                   style={{ transition: 'opacity 200ms ease', cursor: 'pointer' }}
-                  onClick={() => toggleZone(zKey)}
                 >
                   <rect
                     x={z.x}
@@ -666,16 +753,44 @@ export function FullRadioSchematic({
               );
             })}
 
-            {/* Inter-Stage Bus Connections (M1->M2, M2 OUT->M3 IN, M2 LEVEL->M4 LEVEL, M4 9V Bus->M2/M3) */}
-            <g stroke="#71717A" strokeWidth={1.4} fill="none" strokeDasharray="4 3" opacity={activeZone === 'all' ? 0.75 : 0.25}>
-              {/* M2 OUT (804, 198) -> M3 IN (884, 198) */}
-              <line x1={822} y1={198} x2={876} y2={198} stroke="#EAB308" />
-              {/* M2 LEVEL/TP3 (724, 198) -> drops cleanly into M4 LEVEL header (544, 520) */}
-              <polyline points="724,198 724,380 544,380 544,504" stroke="#22C55E" />
-              {/* Unified 9V J1/J2 (254, 466) -> feeds M2 BATT & M3 VCC */}
-              <polyline points="254,446 254,378 308,378 308,96" stroke="#22C55E" />
-              <polyline points="298,446 298,384 892,384 892,96" stroke="#22C55E" />
-            </g>
+            {/* Circuit Net Container (Phase 5 trace draw-on + Phase 6 live signal flow pulse) */}
+            <g data-schematic-circuit="true">
+              {/* Inter-Stage Bus Connections (M1->M2, M2 OUT->M3 IN, M2 LEVEL->M4 LEVEL, M4 9V Bus->M2/M3) */}
+              <g stroke="#71717A" strokeWidth={1.4} fill="none" strokeDasharray="4 3" opacity={activeZone === 'all' ? 0.75 : 0.25}>
+                {/* M2 OUT (804, 198) -> M3 IN (884, 198) */}
+                <line x1={822} y1={198} x2={876} y2={198} stroke="#EAB308" />
+                {/* M2 LEVEL/TP3 (724, 198) -> drops cleanly into M4 LEVEL header (544, 520) */}
+                <polyline points="724,198 724,380 544,380 544,504" stroke="#22C55E" />
+                {/* Unified 9V J1/J2 (254, 466) -> feeds M2 BATT & M3 VCC */}
+                <polyline points="254,446 254,378 308,378 308,96" stroke="#22C55E" />
+                <polyline points="298,446 298,384 892,384 892,96" stroke="#22C55E" />
+              </g>
+
+              {/* Phase 6: Calm Live Signal Flow Pulse (M1 Tank -> M2 RF -> M3 Audio Speaker + M4 Meter Chain) */}
+              <path
+                data-signal-pulse="true"
+                pathLength={1}
+                d="M 72 136 L 116 136 L 116 162 L 214 162 L 214 220 L 477 220 L 477 194 L 522 194 L 522 220 L 610 220 L 610 198 L 805 198 L 944 198 L 944 234 L 1156 234 L 1246 222 L 1488 222"
+                fill="none"
+                stroke="var(--accent-hex, #22C55E)"
+                strokeWidth={2.6}
+                strokeLinecap="round"
+                opacity={0.7}
+                pointerEvents="none"
+                className="sch-signal-pulse"
+              />
+              <path
+                data-signal-pulse="true"
+                pathLength={1}
+                d="M 724 198 L 724 380 L 544 380 L 544 610 L 690 610 L 756 582 L 1064 582 L 1064 514 L 1148 506 L 1258 506"
+                fill="none"
+                stroke="var(--accent-hex, #22C55E)"
+                strokeWidth={2.4}
+                strokeLinecap="round"
+                opacity={0.62}
+                pointerEvents="none"
+                className="sch-signal-pulse-secondary"
+              />
 
             {/* ============================================================ */}
             {/* ZONE 1: M1 · LC TANK & TUNER (RED)                           */}
@@ -1090,6 +1205,7 @@ export function FullRadioSchematic({
               {/* M4 Continuous Ground Bus */}
               <line x1={194} y1={694} x2={944} y2={694} stroke="#71717A" strokeWidth={1.7} />
               <Gnd x={568} y={694} />
+            </g>
             </g>
           </svg>
         </div>

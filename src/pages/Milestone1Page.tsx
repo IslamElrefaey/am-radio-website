@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import katex from 'katex';
 import {
   BookOpen,
@@ -14,6 +13,17 @@ import { TankTunerWidget } from '../components/simulators/TankTunerWidget';
 import { MeasurementTable } from '../components/data/MeasurementTable';
 import { InspectorModal } from '../components/layout/InspectorModal';
 import { StageExpandModal } from '../components/layout/StageExpandModal';
+import {
+  LabSpecCard,
+  ScrollReveal,
+  ShowcaseCrosshairs,
+  useProximityCard,
+} from '../components/layout/LabPrimitives';
+import {
+  SlidingSegmentedControl,
+  type SlidingToggleOption,
+} from '../components/layout/SlidingRail';
+import { ScrambleText } from '../components/layout/ScrambleText';
 import { BentoGallery } from '../components/media/BentoGallery';
 import { getMilestoneById } from '../data/radioData';
 import { getMeasurementsForMilestone } from '../data/measurements';
@@ -21,8 +31,6 @@ import { MEDIA_MANIFEST } from '../data/mediaManifest';
 
 type StageView = 'breadboard' | 'schematic';
 type ActiveModal = null | 'measurements' | 'notes';
-
-const REVEAL_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 function FormulaBlock({ latex }: { latex: string }) {
   const html = useMemo(
@@ -41,65 +49,55 @@ export function Milestone1Page() {
   const [stageView, setStageView] = useState<StageView>('breadboard');
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [isExpanded, setIsExpanded] = useState(false);
-  const prefersReduced = Boolean(useReducedMotion());
+  const showcaseRef = useProximityCard<HTMLDivElement>();
 
   const milestone = getMilestoneById('m1');
   const measurements = getMeasurementsForMilestone('m1');
 
-  const stageToggleTabs = (
-    <div
-      role="tablist"
-      aria-label="Milestone 1 hardware view"
-      className="inline-flex items-center gap-1"
-    >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={stageView === 'breadboard'}
-        onClick={() => setStageView('breadboard')}
-        className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition-colors ${
-          stageView === 'breadboard'
-            ? 'border border-white/[0.14] bg-[#16161A] text-[#FAFAFA]'
-            : 'border border-transparent text-zinc-400 hover:text-[#FAFAFA]'
-        }`}
-      >
-        <Cpu className="h-3.5 w-3.5" strokeWidth={1.75} />
-        <span>Breadboard</span>
-      </button>
+  const stageOptions = useMemo<readonly SlidingToggleOption<StageView>[]>(
+    () => [
+      {
+        id: 'breadboard',
+        label: 'Breadboard',
+        icon: <Cpu className="h-3.5 w-3.5" strokeWidth={1.75} />,
+      },
+      {
+        id: 'schematic',
+        label: 'Schematic',
+        icon: <CircuitBoard className="h-3.5 w-3.5" strokeWidth={1.75} />,
+      },
+    ],
+    [],
+  );
 
-      <button
-        type="button"
-        role="tab"
-        aria-selected={stageView === 'schematic'}
-        onClick={() => setStageView('schematic')}
-        className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition-colors ${
-          stageView === 'schematic'
-            ? 'border border-white/[0.14] bg-[#16161A] text-[#FAFAFA]'
-            : 'border border-transparent text-zinc-400 hover:text-[#FAFAFA]'
-        }`}
-      >
-        <CircuitBoard className="h-3.5 w-3.5" strokeWidth={1.75} />
-        <span>Schematic</span>
-      </button>
-    </div>
+  const stageToggleTabs = (
+    <SlidingSegmentedControl
+      ariaLabel="Milestone 1 hardware view"
+      options={stageOptions}
+      value={stageView}
+      onChange={setStageView}
+    />
   );
 
   return (
     <div className="mx-auto w-[94vw] max-w-[1600px] pt-12 pb-16">
-      {/* Pure-Black Editorial Header (Zero Boxed Briefs) */}
+      {/* Pure-Black Editorial Header */}
       <header className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0 max-w-3xl">
-          <p className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.12em] text-zinc-500">
+          <p className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-zinc-500">
             <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: 'var(--accent-led)' }}
+              className="h-2 w-2 rounded-full transition-colors duration-400"
+              style={{
+                backgroundColor: 'var(--accent-hex)',
+                boxShadow: '0 0 8px var(--accent-hex)',
+              }}
               aria-hidden="true"
             />
-            <span>M1 · LAB2 PART B</span>
+            <ScrambleText text="M1 · LAB2 PART B" />
           </p>
 
           <h1
-            className="mt-3 font-display font-bold leading-[1.08] tracking-[-0.03em] text-[#FAFAFA]"
+            className="mt-3 font-display font-bold leading-[1.08] tracking-[-0.025em] text-[#F4F1EA]"
             style={{ fontSize: 'clamp(2.25rem, 3.8vw, 3.5rem)' }}
           >
             Tuner &amp; Peak Detector
@@ -115,16 +113,20 @@ export function Milestone1Page() {
           <button
             type="button"
             onClick={() => setActiveModal('measurements')}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/[0.12] bg-[#0C0C0E] px-4 py-2.5 text-[15px] font-medium text-[#E4E4E7] transition-colors hover:border-white/25 hover:bg-[#16161A]"
+            className="hw-switch-primary inline-flex cursor-pointer items-center gap-2 px-4 py-2.5 text-[15px] font-medium"
           >
-            <ClipboardList className="h-4 w-4 text-zinc-400" strokeWidth={1.75} />
+            <ClipboardList
+              className="h-4 w-4 transition-colors duration-400"
+              style={{ color: 'var(--accent-hex)' }}
+              strokeWidth={1.75}
+            />
             <span>Measurements</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveModal('notes')}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/[0.12] bg-[#0C0C0E] px-4 py-2.5 text-[15px] font-medium text-[#E4E4E7] transition-colors hover:border-white/25 hover:bg-[#16161A]"
+            className="hw-switch inline-flex cursor-pointer items-center gap-2 px-4 py-2.5 text-[15px] font-medium"
           >
             <BookOpen className="h-4 w-4 text-zinc-400" strokeWidth={1.75} />
             <span>Engineering Notes</span>
@@ -132,28 +134,24 @@ export function Milestone1Page() {
         </div>
       </header>
 
-      {/* Balanced 12-Column Split Hardware Stage & Borderless Key-Value Stack */}
-      <motion.section
+      {/* Balanced 12-Column Split Hardware Stage & Precision Spec Stack */}
+      <ScrollReveal
+        as="section"
         aria-label="Milestone 1 Interactive Hardware Showcase"
-        initial={prefersReduced ? false : { opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.12 }}
-        transition={
-          prefersReduced
-            ? { duration: 0 }
-            : { duration: 0.55, ease: REVEAL_EASE }
-        }
-        className="mt-10 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8"
+        className="mt-10 grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8"
       >
-        {/* Left (8 cols): Resend Showcase Frame */}
-        <div className="flex flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-[#09090B] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] lg:col-span-8">
+        {/* Left (8 cols): Clean Flat Neutral #09090B Showcase Frame + 4-Corner Crosshairs + Proximity Border */}
+        <div
+          ref={showcaseRef}
+          className="hw-proximity-card flex flex-col overflow-hidden rounded-2xl border border-white/[0.10] bg-[#09090B] lg:col-span-8"
+        >
           {/* Slim 44px Control Bar */}
-          <div className="flex min-h-[44px] items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-1.5">
+          <div className="flex min-h-[48px] shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-1.5">
             {stageToggleTabs}
 
             <div className="flex items-center gap-3">
-              <span className="hidden font-mono text-xs text-zinc-500 tabular-nums md:inline">
-                L ≈ 291.5 µH · TP1 ×10 Probe (~15 pF) · TP3 DC / GPIO34
+              <span className="hidden font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-500 tabular-nums md:inline">
+                L ≈ 291.5 µH · TP1 ×10 · TP3 DC
               </span>
 
               <button
@@ -161,65 +159,58 @@ export function Milestone1Page() {
                 onClick={() => setIsExpanded(true)}
                 title="Expand Fullscreen"
                 aria-label="Expand Fullscreen"
-                className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/[0.12] bg-[#0C0C0E] p-1.5 text-zinc-300 transition-colors hover:border-white/25 hover:bg-[#16161A] hover:text-white"
+                className="hw-switch inline-flex cursor-pointer items-center justify-center p-1.5 text-zinc-300 hover:text-[#F4F1EA]"
               >
                 <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.75} />
               </button>
             </div>
           </div>
 
-          {/* Flush Interactive Hardware Stage */}
-          <div className="flex min-h-[380px] flex-1 flex-col justify-center">
-            {stageView === 'breadboard' ? (
-              <BreadboardVisual stage="m1" />
-            ) : (
-              <InteractiveSchematic milestone="m1" />
-            )}
+          {/* Locked-height Interactive Hardware Stage (0px shift across views, 200ms crossfade + micro-scale) */}
+          <div className="relative h-[340px] w-full overflow-hidden bg-[#09090B] sm:h-[400px] lg:h-[450px]">
+            <ShowcaseCrosshairs />
+            <div key={stageView} className="stage-view-enter h-full w-full">
+              {isExpanded ? (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#09090B] font-mono text-xs text-zinc-500">
+                  <span>
+                    {stageView === 'breadboard'
+                      ? 'Inspecting M1 Breadboard in Fullscreen'
+                      : 'Inspecting M1 Schematic in Fullscreen'}
+                  </span>
+                </div>
+              ) : stageView === 'breadboard' ? (
+                <BreadboardVisual stage="m1" />
+              ) : (
+                <InteractiveSchematic milestone="m1" />
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Right (4 cols): 3 Ultra-Clean Borderless Key-Value Sections */}
-        <div className="flex flex-col justify-center divide-y divide-white/[0.08] lg:col-span-4 lg:pl-2">
-          <div className="py-5 first:pt-0">
-            <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-zinc-500">
-              531–1602 kHz Tuning
-            </p>
-            <h2 className="mt-1.5 font-display text-lg font-semibold tracking-[-0.02em] text-[#FAFAFA]">
-              LC Tank · 75T + 20–280 pF
-            </h2>
-            <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-400">
-              75-turn 0.3 mm copper coil on Ø50 mm PVC paired with VC1 covers
-              the full medium-wave AM broadcast spectrum.
-            </p>
-          </div>
+        {/* Right (4 cols): Top-aligned 3 Precision Numbered Spec Cards */}
+        <div className="flex flex-col gap-3.5 lg:col-span-4">
+          <LabSpecCard
+            index="01"
+            eyebrow="531–1602 kHz Tuning"
+            title="LC Tank · 75T + 20–280 pF"
+            description="75-turn 0.3 mm copper coil on Ø50 mm PVC paired with VC1 covers the full medium-wave AM broadcast spectrum."
+          />
 
-          <div className="py-5">
-            <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-zinc-500">
-              15 kΩ ∥ 3.3 nF · TP3
-            </p>
-            <h2 className="mt-1.5 font-display text-lg font-semibold tracking-[-0.02em] text-[#FAFAFA]">
-              Peak Detector · 1N60P
-            </h2>
-            <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-400">
-              Low-threshold germanium rectifier with τ = 49.5 µs envelope time
-              constant converting RF carriers to clean DC and audio.
-            </p>
-          </div>
+          <LabSpecCard
+            index="02"
+            eyebrow="15 kΩ ∥ 3.3 nF · TP3"
+            title="Peak Detector · 1N60P"
+            description="Low-threshold germanium rectifier with τ = 49.5 µs envelope time constant converting RF carriers to clean DC and audio."
+          />
 
-          <div className="py-5 last:pb-0">
-            <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-zinc-500">
-              Automated RF Sweep
-            </p>
-            <h2 className="mt-1.5 font-display text-lg font-semibold tracking-[-0.02em] text-[#FAFAFA]">
-              ESP32 Web App · 192.168.4.1
-            </h2>
-            <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-400">
-              Local Wi-Fi UI drives the 5-turn excitation loop and logs live TP3
-              DC voltage over GPIO34 for rapid resonance peaking.
-            </p>
-          </div>
+          <LabSpecCard
+            index="03"
+            eyebrow="Automated RF Sweep"
+            title="ESP32 Web App · 192.168.4.1"
+            description="Local Wi-Fi UI drives the 5-turn excitation loop and logs live TP3 DC voltage over GPIO34 for rapid resonance peaking."
+          />
         </div>
-      </motion.section>
+      </ScrollReveal>
 
       {/* Milestone Gallery */}
       <div className="mt-14">
@@ -342,7 +333,7 @@ export function Milestone1Page() {
         }
         headerControls={stageToggleTabs}
       >
-        <div key={stageView} className="mx-auto w-full max-w-[1320px]">
+        <div key={stageView} className="stage-view-enter mx-auto h-[72vh] w-full max-w-[1360px]">
           {stageView === 'breadboard' ? (
             <BreadboardVisual stage="m1" />
           ) : (

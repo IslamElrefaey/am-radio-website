@@ -741,17 +741,4 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       sourceOrigin: 'Studio Macro · Etched Bottom Copper Layer',
     },
   ],
-
 };
-
-// ============================================================================
-// FLAT COLLECTION & LOOKUP HELPERS
-// ============================================================================
-
-export const ALL_MEDIA_ASSETS: MediaAsset[] = (
-  Object.keys(MEDIA_MANIFEST) as MediaPageId[]
-).flatMap((page) => MEDIA_MANIFEST[page]);
-
-export function getMediaForPage(page: MediaPageId): MediaAsset[] {
-  return MEDIA_MANIFEST[page];
-}

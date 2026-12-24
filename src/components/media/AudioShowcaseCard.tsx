@@ -8,10 +8,16 @@ import {
   VolumeX,
 } from 'lucide-react';
 import type { MediaAsset } from '../../data/mediaManifest';
+import {
+  isAnyModalOpen,
+  registerProximityCard,
+  subscribeModalOpen,
+} from '../../utils/proximityEngine';
 
 export interface AudioShowcaseCardProps {
   asset: MediaAsset;
   compact?: boolean;
+  suspended?: boolean;
   className?: string;
 }
 
@@ -76,6 +82,7 @@ function formatTime(seconds: number): string {
 export function AudioShowcaseCard({
   asset,
   compact = false,
+  suspended = false,
   className = '',
 }: AudioShowcaseCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -86,17 +93,33 @@ export function AudioShowcaseCard({
   const audioCtxRef = useRef<AudioContext | null>(null);
   const dbReadoutRef = useRef<HTMLSpanElement | null>(null);
   const isPlayingRef = useRef(false);
+  const suspendedRef = useRef(suspended);
+  const syncLoopRef = useRef<(() => void) | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
+  const [modalOpen, setModalOpen] = useState(() => isAnyModalOpen());
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(asset.durationSec ?? 0);
   const [volume, setVolume] = useState(0.88);
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  const effectivelySuspended = suspended || modalOpen;
+
+  useEffect(() => {
+    setModalOpen(isAnyModalOpen());
+    return subscribeModalOpen(setModalOpen);
+  }, []);
+
   useEffect(() => {
     isPlayingRef.current = isPlaying;
-  }, [isPlaying]);
+    suspendedRef.current = effectivelySuspended;
+    syncLoopRef.current?.();
+  }, [isPlaying, effectivelySuspended]);
+
+  useEffect(() => {
+    return registerProximityCard(cardRef.current);
+  }, []);
 
   // Sync volume & mute state directly to the video element
   useEffect(() => {
@@ -118,18 +141,41 @@ export function AudioShowcaseCard({
     };
   }, []);
 
-  // Pause video automatically when scrolled offscreen + suspend audio cleanly on unmount
+  // Pause video automatically when scrolled offscreen + cleanly release AudioContext & decoder on true unmount
   useEffect(() => {
     const card = cardRef.current;
     const video = videoRef.current;
+
+    const releaseMediaOnUnmount = () => {
+      if (video && !video.paused) {
+        video.pause();
+      }
+      const ctx = audioCtxRef.current;
+      if (ctx && ctx.state === 'running') {
+        ctx.suspend().catch(() => {});
+      }
+      // StrictMode-safe: only close AudioContext and flush video decoder when the <video>
+      // element is truly detached from the DOM (never during React 19 StrictMode simulated cleanup)
+      if (video) {
+        queueMicrotask(() => {
+          if (!video.isConnected) {
+            const activeCtx = audioCtxRef.current;
+            if (activeCtx && activeCtx.state !== 'closed') {
+              activeCtx.close().catch(() => {});
+            }
+            audioCtxRef.current = null;
+            analyserRef.current = null;
+            MEDIA_AUDIO_GRAPHS.delete(video);
+            video.preload = 'none';
+            video.removeAttribute('src');
+            video.load();
+          }
+        });
+      }
+    };
+
     if (!card || !video || typeof IntersectionObserver === 'undefined') {
-      return () => {
-        if (video && !video.paused) video.pause();
-        const ctx = audioCtxRef.current;
-        if (ctx && ctx.state === 'running') {
-          ctx.suspend().catch(() => {});
-        }
-      };
+      return releaseMediaOnUnmount;
     }
 
     const observer = new IntersectionObserver(
@@ -146,13 +192,7 @@ export function AudioShowcaseCard({
     observer.observe(card);
     return () => {
       observer.disconnect();
-      if (!video.paused) {
-        video.pause();
-      }
-      const ctx = audioCtxRef.current;
-      if (ctx && ctx.state === 'running') {
-        ctx.suspend().catch(() => {});
-      }
+      releaseMediaOnUnmount();
     };
   }, []);
 
@@ -162,7 +202,7 @@ export function AudioShowcaseCard({
     const wrap = canvasWrapRef.current;
     if (!canvas || !wrap) return;
 
-    const ctx2d = canvas.getContext('2d');
+    const ctx2d = canvas.getContext('2d', { alpha: false });
     if (!ctx2d) return;
 
     const reducedMotionQuery = window.matchMedia(
@@ -199,17 +239,27 @@ export function AudioShowcaseCard({
 
     let rafId = 0;
     let lastDbUpdate = 0;
+    let lastDbText = dbReadoutRef.current?.textContent ?? '';
     let isVisible = true;
 
+    const shouldAnimate = () => {
+      const playing = isPlayingRef.current;
+      if (playing) return true;
+      if (suspendedRef.current) return false;
+      if (reducedMotionQuery.matches) return false;
+      return isVisible;
+    };
+
     const drawFrame = (nowMs: number) => {
+      rafId = 0;
       const playing = isPlayingRef.current;
       const analyser = analyserRef.current;
       const reducedMotion = reducedMotionQuery.matches;
 
       ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx2d.clearRect(0, 0, width, height);
+      ctx2d.globalAlpha = 1;
 
-      // Pure OLED black waveform canvas backdrop
+      // Pure OLED black opaque waveform canvas backdrop (no redundant clearRect)
       ctx2d.fillStyle = '#000000';
       ctx2d.fillRect(0, 0, width, height);
 
@@ -251,6 +301,9 @@ export function AudioShowcaseCard({
       const barWidth = Math.max(2, Math.min(4.5, slot - 3));
       const maxBarHeight = Math.max(16, height - 20);
 
+      // Emerald (#22C55E) vertical waveform bars: set fillStyle once and modulate globalAlpha (0 string allocs/frame)
+      ctx2d.fillStyle = '#22C55E';
+
       for (let i = 0; i < barCount; i += 1) {
         let target = 0.08;
 
@@ -282,47 +335,56 @@ export function AudioShowcaseCard({
         const x = padX + i * slot + (slot - barWidth) / 2;
         const y = centerY - barH / 2;
 
-        // Emerald (#22C55E) vertical waveform bars
-        const alpha = playing
+        ctx2d.globalAlpha = playing
           ? 0.45 + smoothBars[i] * 0.55
           : 0.28 + smoothBars[i] * 0.25;
-        ctx2d.fillStyle = `rgba(34, 197, 94, ${alpha.toFixed(3)})`;
         ctx2d.beginPath();
         ctx2d.roundRect(x, y, barWidth, barH, 1.5);
         ctx2d.fill();
       }
 
+      ctx2d.globalAlpha = 1;
+
       if (dbReadoutRef.current && nowMs - lastDbUpdate > 120) {
         lastDbUpdate = nowMs;
+        let nextDbText = 'STANDBY';
         if (playing && rmsEnergy > 0.0005) {
           const dbfs = Math.max(-60, Math.min(0, 20 * Math.log10(rmsEnergy)));
-          dbReadoutRef.current.textContent = `${dbfs.toFixed(1)} dBFS`;
+          nextDbText = `${dbfs.toFixed(1)} dBFS`;
         } else if (playing) {
-          dbReadoutRef.current.textContent = '-60.0 dBFS';
-        } else {
-          dbReadoutRef.current.textContent = 'STANDBY';
+          nextDbText = '-60.0 dBFS';
+        }
+        // Only mutate DOM textContent when the string actually changes (prevents idle 6-8/s layout thrash)
+        if (nextDbText !== lastDbText) {
+          lastDbText = nextDbText;
+          dbReadoutRef.current.textContent = nextDbText;
         }
       }
 
-      if ((!reducedMotion || playing) && (isVisible || playing)) {
+      if (shouldAnimate()) {
         rafId = window.requestAnimationFrame(drawFrame);
-      } else {
+      }
+    };
+
+    const syncLoop = () => {
+      if (shouldAnimate()) {
+        if (!rafId) {
+          rafId = window.requestAnimationFrame(drawFrame);
+        }
+      } else if (rafId) {
+        window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
     };
+
+    syncLoopRef.current = syncLoop;
 
     const visibilityObserver =
       typeof IntersectionObserver !== 'undefined'
         ? new IntersectionObserver(
             (entries) => {
-              const visible = entries[0]?.isIntersecting ?? true;
-              isVisible = visible;
-              if (visible && !rafId) {
-                rafId = window.requestAnimationFrame(drawFrame);
-              } else if (!visible && !isPlayingRef.current && rafId) {
-                window.cancelAnimationFrame(rafId);
-                rafId = 0;
-              }
+              isVisible = entries[0]?.isIntersecting ?? true;
+              syncLoop();
             },
             { rootMargin: '80px' },
           )
@@ -332,14 +394,16 @@ export function AudioShowcaseCard({
       visibilityObserver.observe(cardRef.current);
     }
 
+    // Always paint at least one initial frame (even under reducedMotion or suspended)
     rafId = window.requestAnimationFrame(drawFrame);
 
     return () => {
+      syncLoopRef.current = null;
       if (rafId) window.cancelAnimationFrame(rafId);
       visibilityObserver?.disconnect();
       resizeObserver.disconnect();
     };
-  }, [isPlaying, compact]);
+  }, [compact]);
 
   const handleTogglePlay = async () => {
     const video = videoRef.current;
@@ -418,7 +482,7 @@ export function AudioShowcaseCard({
       <section
         ref={cardRef}
         aria-label={asset.title}
-        className={`overflow-hidden rounded-2xl border border-white/[0.09] bg-[#09090B] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${className}`}
+        className={`hw-proximity-card overflow-hidden rounded-2xl border border-white/[0.09] bg-[#09090B] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${className}`}
       >
         <div className="flex flex-col lg:h-[144px] lg:flex-row lg:items-stretch">
           {/* Left: Compact cinema preview */}
@@ -531,16 +595,22 @@ export function AudioShowcaseCard({
               <button
                 type="button"
                 onClick={handleTogglePlay}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#FAFAFA] px-3.5 py-1.5 text-xs font-medium text-black transition-colors hover:bg-white/90"
+                className="hw-switch-audio inline-flex cursor-pointer items-center gap-2 px-3.5 py-1.5 font-mono text-xs font-medium uppercase tracking-[0.1em]"
               >
                 {isPlaying ? (
                   <>
-                    <Pause className="h-3.5 w-3.5 fill-current" strokeWidth={2} />
+                    <Pause
+                      className="h-3.5 w-3.5 fill-current text-[#4ADE80]"
+                      strokeWidth={2}
+                    />
                     <span>Pause</span>
                   </>
                 ) : (
                   <>
-                    <Play className="h-3.5 w-3.5 fill-current" strokeWidth={2} />
+                    <Play
+                      className="h-3.5 w-3.5 fill-current text-[#4ADE80]"
+                      strokeWidth={2}
+                    />
                     <span>Play</span>
                   </>
                 )}
@@ -551,7 +621,7 @@ export function AudioShowcaseCard({
                   type="button"
                   onClick={handleToggleMute}
                   aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/[0.12] bg-[#0C0C0E] text-[#E4E4E7] transition-colors hover:border-white/25 hover:bg-[#16161A]"
+                  className="hw-switch inline-flex h-8 w-8 cursor-pointer items-center justify-center text-[#E4E4E7]"
                 >
                   {isMuted || volume === 0 ? (
                     <VolumeX className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -592,7 +662,7 @@ export function AudioShowcaseCard({
     <section
       ref={cardRef}
       aria-label={asset.title}
-      className={`overflow-hidden rounded-2xl border border-white/[0.09] bg-[#09090B] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${className}`}
+      className={`hw-proximity-card overflow-hidden rounded-2xl border border-white/[0.09] bg-[#09090B] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${className}`}
     >
       <div className="grid grid-cols-1 lg:grid-cols-12">
         {/* Left (66.7% width): Commanding Cinema 16:9 Dark-Room Video Player */}
@@ -736,16 +806,22 @@ export function AudioShowcaseCard({
               <button
                 type="button"
                 onClick={handleTogglePlay}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#FAFAFA] px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-white/90"
+                className="hw-switch-audio inline-flex cursor-pointer items-center gap-2 px-4 py-2 font-mono text-xs font-medium uppercase tracking-[0.11em]"
               >
                 {isPlaying ? (
                   <>
-                    <Pause className="h-4 w-4 fill-current" strokeWidth={2} />
+                    <Pause
+                      className="h-3.5 w-3.5 fill-current text-[#4ADE80]"
+                      strokeWidth={2}
+                    />
                     <span>Pause</span>
                   </>
                 ) : (
                   <>
-                    <Play className="h-4 w-4 fill-current" strokeWidth={2} />
+                    <Play
+                      className="h-3.5 w-3.5 fill-current text-[#4ADE80]"
+                      strokeWidth={2}
+                    />
                     <span>Play Audio</span>
                   </>
                 )}
@@ -756,7 +832,7 @@ export function AudioShowcaseCard({
                   type="button"
                   onClick={handleToggleMute}
                   aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
-                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/[0.12] bg-[#0C0C0E] text-[#E4E4E7] transition-colors hover:border-white/25 hover:bg-[#16161A] hover:text-[#FAFAFA]"
+                  className="hw-switch inline-flex h-9 w-9 cursor-pointer items-center justify-center text-[#E4E4E7]"
                 >
                   {isMuted || volume === 0 ? (
                     <VolumeX className="h-4 w-4" strokeWidth={1.75} />

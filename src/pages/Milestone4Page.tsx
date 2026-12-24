@@ -1,5 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import katex from 'katex';
 import {
   Box,
@@ -21,6 +20,17 @@ import { AudioShowcaseCard } from '../components/media/AudioShowcaseCard';
 import { MeasurementTable } from '../components/data/MeasurementTable';
 import { InspectorModal } from '../components/layout/InspectorModal';
 import { StageExpandModal } from '../components/layout/StageExpandModal';
+import {
+  LabSpecCard,
+  ScrollReveal,
+  ShowcaseCrosshairs,
+  useProximityCard,
+} from '../components/layout/LabPrimitives';
+import {
+  SlidingSegmentedControl,
+  type SlidingToggleOption,
+} from '../components/layout/SlidingRail';
+import { ScrambleText } from '../components/layout/ScrambleText';
 import { BentoGallery } from '../components/media/BentoGallery';
 import {
   ENGINEERING_MODIFICATIONS,
@@ -32,8 +42,6 @@ import { FEATURED_AUDIO_ASSET, MEDIA_MANIFEST } from '../data/mediaManifest';
 
 type M4StageView = '3d' | 'schematic' | 'full-schematic';
 type ActiveModal = null | 'measurements' | 'mods';
-
-const REVEAL_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 function FormulaBlock({ latex }: { latex: string }) {
   const html = useMemo(
@@ -55,7 +63,22 @@ export function Milestone4Page() {
   const [viewMode, setViewMode] = useState<M4StageView>('3d');
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [isExpanded, setIsExpanded] = useState(false);
-  const prefersReduced = Boolean(useReducedMotion());
+  const [canvasReady, setCanvasReady] = useState(false);
+  const showcaseRef = useProximityCard<HTMLDivElement>();
+
+  // Defer WebGL Canvas initialization briefly on M4 entry so the 300ms navbar
+  // glide completes at a butter-smooth 60fps without main-thread shader stall.
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+    if (prefersReduced) {
+      setCanvasReady(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setCanvasReady(true), 240);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Guard initial ZeroModProofWidget mount emission so opening the modal does not
   // override the user's current 3D PCB LED level until a slider changes.
@@ -89,57 +112,34 @@ export function Milestone4Page() {
     setIsExpanded(true);
   }, []);
 
+  const stageOptions = useMemo<readonly SlidingToggleOption<M4StageView>[]>(
+    () => [
+      {
+        id: '3d',
+        label: '3D PCB',
+        icon: <Box className="h-3.5 w-3.5" strokeWidth={1.75} />,
+      },
+      {
+        id: 'schematic',
+        label: 'M4 Meter Schematic',
+        icon: <CircuitBoard className="h-3.5 w-3.5" strokeWidth={1.75} />,
+      },
+      {
+        id: 'full-schematic',
+        label: 'Full Radio Schematic',
+        icon: <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />,
+      },
+    ],
+    [],
+  );
+
   const stageTabs = (
-    <div
-      role="tablist"
-      aria-label="Milestone 4 hardware view"
-      className="inline-flex flex-wrap items-center gap-1"
-    >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={viewMode === '3d'}
-        onClick={() => setViewMode('3d')}
-        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs font-medium transition-colors sm:px-3 ${
-          viewMode === '3d'
-            ? 'border border-white/[0.14] bg-[#16161A] text-[#FAFAFA]'
-            : 'border border-transparent text-zinc-400 hover:text-[#FAFAFA]'
-        }`}
-      >
-        <Box className="h-3.5 w-3.5" strokeWidth={1.75} />
-        <span>3D PCB</span>
-      </button>
-
-      <button
-        type="button"
-        role="tab"
-        aria-selected={viewMode === 'schematic'}
-        onClick={() => setViewMode('schematic')}
-        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs font-medium transition-colors sm:px-3 ${
-          viewMode === 'schematic'
-            ? 'border border-white/[0.14] bg-[#16161A] text-[#FAFAFA]'
-            : 'border border-transparent text-zinc-400 hover:text-[#FAFAFA]'
-        }`}
-      >
-        <CircuitBoard className="h-3.5 w-3.5" strokeWidth={1.75} />
-        <span>M4 Meter Schematic</span>
-      </button>
-
-      <button
-        type="button"
-        role="tab"
-        aria-selected={viewMode === 'full-schematic'}
-        onClick={() => setViewMode('full-schematic')}
-        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-xs font-medium transition-colors sm:px-3 ${
-          viewMode === 'full-schematic'
-            ? 'border border-white/[0.14] bg-[#16161A] text-[#FAFAFA]'
-            : 'border border-transparent text-zinc-400 hover:text-[#FAFAFA]'
-        }`}
-      >
-        <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
-        <span>Full Radio Schematic</span>
-      </button>
-    </div>
+    <SlidingSegmentedControl
+      ariaLabel="Milestone 4 hardware view"
+      options={stageOptions}
+      value={viewMode}
+      onChange={setViewMode}
+    />
   );
 
   const modalEyebrow =
@@ -157,21 +157,24 @@ export function Milestone4Page() {
         : 'Full Unified AM Radio Schematic';
 
   return (
-    <div className="mx-auto w-[94vw] max-w-[1600px] pt-9 pb-16">
-      {/* Pure-Black Editorial Header (Zero Boxed Briefs, Zero Pill Badges) */}
+    <div className="mx-auto w-[94vw] max-w-[1600px] pt-12 pb-16">
+      {/* Pure-Black Editorial Header */}
       <header className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0 max-w-3xl">
-          <p className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.12em] text-zinc-500 tabular-nums">
+          <p className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-zinc-500 tabular-nums">
             <span
-              className="h-2 w-2 rounded-full bg-[#22C55E]"
-              style={{ boxShadow: '0 0 8px rgba(34, 197, 94, 0.75)' }}
+              className="h-2 w-2 rounded-full transition-colors duration-400"
+              style={{
+                backgroundColor: 'var(--accent-hex)',
+                boxShadow: '0 0 8px var(--accent-hex)',
+              }}
               aria-hidden="true"
             />
-            <span>M4 · LAB5 PART B · {litCount}/5 LEDS ACTIVE</span>
+            <ScrambleText text={`M4 · LAB5 PART B · ${litCount}/5 LEDS ACTIVE`} />
           </p>
 
           <h1
-            className="mt-3 font-display font-bold leading-[1.08] tracking-[-0.03em] text-[#FAFAFA]"
+            className="mt-3 font-display font-bold leading-[1.08] tracking-[-0.025em] text-[#F4F1EA]"
             style={{ fontSize: 'clamp(2.25rem, 3.8vw, 3.5rem)' }}
           >
             Signal Meter &amp; Final 3D PCB
@@ -187,16 +190,20 @@ export function Milestone4Page() {
           <button
             type="button"
             onClick={() => setActiveModal('measurements')}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/[0.12] bg-[#0C0C0E] px-4 py-2.5 text-[15px] font-medium text-[#E4E4E7] transition-colors hover:border-white/25 hover:bg-[#16161A]"
+            className="hw-switch-primary inline-flex cursor-pointer items-center gap-2 px-4 py-2.5 text-[15px] font-medium"
           >
-            <ClipboardList className="h-4 w-4 text-zinc-400" strokeWidth={1.75} />
+            <ClipboardList
+              className="h-4 w-4 transition-colors duration-400"
+              style={{ color: 'var(--accent-hex)' }}
+              strokeWidth={1.75}
+            />
             <span>Measurements</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveModal('mods')}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/[0.12] bg-[#0C0C0E] px-4 py-2.5 text-[15px] font-medium text-[#E4E4E7] transition-colors hover:border-white/25 hover:bg-[#16161A]"
+            className="hw-switch inline-flex cursor-pointer items-center gap-2 px-4 py-2.5 text-[15px] font-medium"
           >
             <Sliders className="h-4 w-4 text-zinc-400" strokeWidth={1.75} />
             <span>Mods &amp; Math</span>
@@ -204,23 +211,19 @@ export function Milestone4Page() {
         </div>
       </header>
 
-      {/* Balanced 12-Column Split 3D PCB / Schematic Showcase & Key-Value Stack */}
-      <motion.section
+      {/* Balanced 12-Column Split 3D PCB / Schematic Showcase & Precision Spec Stack */}
+      <ScrollReveal
+        as="section"
         aria-label="Milestone 4 Interactive 3D PCB Showcase"
-        initial={prefersReduced ? false : { opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.12 }}
-        transition={
-          prefersReduced
-            ? { duration: 0 }
-            : { duration: 0.55, ease: REVEAL_EASE }
-        }
-        className="mt-10 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12 lg:gap-8"
+        className="mt-10 grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8"
       >
-        {/* Left (8 cols): Resend Showcase Frame */}
-        <div className="flex flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-[#09090B] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] lg:col-span-8">
+        {/* Left (8 cols): Clean Flat Neutral #09090B Showcase Frame + 4-Corner Crosshairs + Proximity Border */}
+        <div
+          ref={showcaseRef}
+          className="hw-proximity-card flex flex-col overflow-hidden rounded-2xl border border-white/[0.10] bg-[#09090B] lg:col-span-8"
+        >
           {/* Slim Control Bar */}
-          <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5 sm:px-4">
+          <div className="flex min-h-[48px] shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] px-3 py-1.5 sm:px-4">
             {stageTabs}
 
             <button
@@ -228,95 +231,116 @@ export function Milestone4Page() {
               onClick={() => setIsExpanded(true)}
               title="Expand Fullscreen"
               aria-label="Expand Fullscreen"
-              className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/[0.12] bg-[#0C0C0E] p-1.5 text-zinc-300 transition-colors hover:border-white/25 hover:bg-[#16161A] hover:text-white"
+              className="hw-switch inline-flex cursor-pointer items-center justify-center p-1.5 text-zinc-300 hover:text-[#F4F1EA]"
             >
               <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.75} />
             </button>
           </div>
 
-          {/* Flush Interactive Hardware Stage */}
-          {viewMode === '3d' ? (
-            isExpanded ? (
-              <div className="flex h-[370px] flex-1 flex-col items-center justify-center gap-2 bg-[#09090B] font-mono text-xs text-zinc-500">
-                <span>Inspecting 3D PCB in Fullscreen</span>
+          {/* Locked-height Interactive Hardware Stage (0px shift across all 3 views, 200ms crossfade + micro-scale) */}
+          <div className="relative h-[420px] w-full overflow-hidden bg-[#09090B] sm:h-[450px] lg:h-[470px]">
+            <ShowcaseCrosshairs />
+
+            {/* Persistent 3D PCB layer: stays mounted across tab switches (visibility:hidden + inert + paused),
+                unmounts cleanly while expanded fullscreen so strictly one WebGL context is active at a time */}
+            {!isExpanded && canvasReady ? (
+              <div
+                aria-hidden={viewMode !== '3d' || undefined}
+                inert={viewMode !== '3d' ? true : undefined}
+                className={`absolute inset-0 h-full w-full ${
+                  viewMode === '3d'
+                    ? 'stage-view-enter visible z-10'
+                    : 'pointer-events-none invisible z-0'
+                }`}
+              >
+                <FinalPcbScene
+                  mode="interactive"
+                  seamless={true}
+                  fillContainer={true}
+                  paused={viewMode !== '3d' || activeModal !== null}
+                  signalLevel={signalLevel}
+                  onSignalLevelChange={setSignalLevel}
+                  activeHotspot={activeHotspot}
+                  onSelectHotspot={setActiveHotspot}
+                  className="h-full w-full"
+                />
+              </div>
+            ) : null}
+
+            {viewMode === '3d' ? (
+              isExpanded ? (
+                <div className="stage-view-enter relative z-10 flex h-full w-full flex-col items-center justify-center gap-2 bg-[#09090B] font-mono text-xs text-zinc-500">
+                  <span>Inspecting 3D PCB in Fullscreen</span>
+                </div>
+              ) : !canvasReady ? (
+                <div className="relative z-10 flex h-full w-full flex-col items-center justify-center gap-3 bg-[#09090B]">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className="h-2 w-2 animate-pulse rounded-full bg-[#4ADE80]"
+                      style={{ boxShadow: '0 0 8px rgba(74, 222, 128, 0.75)' }}
+                      aria-hidden="true"
+                    />
+                    <span className="font-mono text-xs uppercase tracking-[0.16em] text-zinc-400">
+                      LOADING 3D PCB...
+                    </span>
+                  </div>
+                  <div className="h-[1px] w-36 overflow-hidden bg-white/[0.08]">
+                    <div className="h-full w-1/2 animate-pulse bg-[#4ADE80]/80" />
+                  </div>
+                </div>
+              ) : null
+            ) : isExpanded ? (
+              <div className="stage-view-enter relative z-10 flex h-full w-full flex-col items-center justify-center gap-2 bg-[#09090B] font-mono text-xs text-zinc-500">
+                <span>
+                  {viewMode === 'schematic'
+                    ? 'Inspecting M4 Meter Schematic in Fullscreen'
+                    : 'Inspecting Full Radio Schematic in Fullscreen'}
+                </span>
               </div>
             ) : (
-              <FinalPcbScene
-                mode="interactive"
-                seamless={true}
-                signalLevel={signalLevel}
-                onSignalLevelChange={setSignalLevel}
-                activeHotspot={activeHotspot}
-                onSelectHotspot={setActiveHotspot}
-                className="w-full"
-              />
-            )
-          ) : viewMode === 'schematic' ? (
-            <div className="flex min-h-[420px] flex-1 flex-col justify-center">
-              <InteractiveSchematic milestone="m4" />
-            </div>
-          ) : (
-            <FullRadioSchematic heightClass="h-[420px]" />
-          )}
-        </div>
-
-        {/* Right (4 cols): 3 Ultra-Clean Borderless Key-Value Sections */}
-        <div className="flex flex-col justify-center divide-y divide-white/[0.08] lg:col-span-4 lg:pl-2">
-          <div className="py-5 first:pt-0">
-            <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-zinc-500">
-              +71% Zeroing Range
-            </p>
-            <h2 className="mt-1.5 font-display text-lg font-semibold tracking-[-0.02em] text-[#FAFAFA]">
-              Blue D5 + R11 = 10 kΩ
-            </h2>
-            <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-400">
-              Lowering R11 from 15 kΩ to 10 kΩ restores full LEVEL baseline
-              zeroing across the 2.6 V blue LED reference.
-            </p>
-          </div>
-
-          <div className="py-5">
-            <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-zinc-500">
-              Anti-Motorboating &amp; Rail Isolation
-            </p>
-            <h2 className="mt-1.5 font-display text-lg font-semibold tracking-[-0.02em] text-[#FAFAFA]">
-              C15 = 220 µF + D1/D3/D4
-            </h2>
-            <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-400">
-              Pin-6 supply reservoir and per-stage isolation diodes eliminate
-              low-frequency loudspeaker oscillation on one rail.
-            </p>
-          </div>
-
-          <div className="py-5 last:pb-0">
-            <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-zinc-500">
-              Single Battery With Bench-Test Jumpers
-            </p>
-            <h2 className="mt-1.5 font-display text-lg font-semibold tracking-[-0.02em] text-[#FAFAFA]">
-              Unified 9 V + J1/J2
-            </h2>
-            <p className="mt-1.5 text-[15px] leading-relaxed text-zinc-400">
-              One 9 V power bus feeds M1–M4 while removable J1/J2 jumpers allow
-              isolated stage-by-stage verification.
-            </p>
+              <div key={viewMode} className="stage-view-enter relative z-10 h-full w-full">
+                {viewMode === 'schematic' ? (
+                  <InteractiveSchematic milestone="m4" />
+                ) : (
+                  <FullRadioSchematic heightClass="h-full" className="h-full" />
+                )}
+              </div>
+            )}
           </div>
         </div>
-      </motion.section>
+
+        {/* Right (4 cols): Top-aligned 3 Precision Numbered Spec Cards */}
+        <div className="flex flex-col gap-3.5 lg:col-span-4">
+          <LabSpecCard
+            index="01"
+            eyebrow="+71% Zeroing Range"
+            title="Blue D5 + R11 = 10 kΩ"
+            description="Lowering R11 from 15 kΩ to 10 kΩ restores full LEVEL baseline zeroing across the 2.6 V blue LED reference."
+          />
+
+          <LabSpecCard
+            index="02"
+            eyebrow="Anti-Motorboating & Isolation"
+            title="C15 = 220 µF + D1/D3/D4"
+            description="Pin-6 supply reservoir and per-stage isolation diodes eliminate low-frequency loudspeaker oscillation on one rail."
+          />
+
+          <LabSpecCard
+            index="03"
+            eyebrow="Single Battery · Jumpers"
+            title="Unified 9 V + J1/J2"
+            description="One 9 V power bus feeds M1–M4 while removable J1/J2 jumpers allow isolated stage-by-stage verification."
+          />
+        </div>
+      </ScrollReveal>
 
       {/* Commanding Full-Width Cinema M4 Audio Showcase (DEFAULT Cinema Mode) */}
-      <motion.div
-        initial={prefersReduced ? false : { opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.12 }}
-        transition={
-          prefersReduced
-            ? { duration: 0 }
-            : { duration: 0.55, ease: REVEAL_EASE }
-        }
-        className="mt-14"
-      >
-        <AudioShowcaseCard asset={FEATURED_AUDIO_ASSET} />
-      </motion.div>
+      <ScrollReveal className="mt-14">
+        <AudioShowcaseCard
+          asset={FEATURED_AUDIO_ASSET}
+          suspended={isExpanded || activeModal !== null}
+        />
+      </ScrollReveal>
 
       {/* M4 Hardware Gallery (Zero Proteus Red-Box Renders, Zero Duplicate Video) */}
       <div className="mt-16">
@@ -362,7 +386,7 @@ export function Milestone4Page() {
             <button
               type="button"
               onClick={handleOpenFullSchematicFromMods}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/[0.12] bg-[#0C0C0E] px-3.5 py-2 font-mono text-xs font-medium text-[#E4E4E7] transition-colors hover:border-white/25 hover:bg-[#16161A] hover:text-white"
+              className="hw-switch inline-flex cursor-pointer items-center gap-2 px-3.5 py-2 font-mono text-xs font-medium uppercase tracking-[0.1em]"
             >
               <FileText className="h-3.5 w-3.5 text-zinc-400" strokeWidth={1.75} />
               <span>View Full Radio Schematic</span>
@@ -583,16 +607,14 @@ export function Milestone4Page() {
           ) : viewMode === 'schematic' ? (
             <div
               key="m4-modal-schematic"
-              className="mx-auto w-full max-w-[1320px]"
+              className="stage-view-enter mx-auto h-[72vh] w-full max-w-[1360px]"
             >
               <InteractiveSchematic milestone="m4" />
             </div>
           ) : (
-            <FullRadioSchematic
-              key="m4-modal-full-schematic"
-              heightClass="h-full"
-              className="h-full"
-            />
+            <div key="m4-modal-full-schematic" className="stage-view-enter h-full w-full">
+              <FullRadioSchematic heightClass="h-full" className="h-full" />
+            </div>
           )
         ) : null}
       </StageExpandModal>
