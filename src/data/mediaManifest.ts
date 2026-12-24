@@ -66,8 +66,6 @@ export interface MediaAsset {
   audioFeatured?: boolean;
   /** Flags the mandatory Milestone 3 indoor ESP32 RF test-generator video */
   espTestNote?: boolean;
-  /** Original raw source path from `OLD/public/assets/` or `Additional Assets/` */
-  sourceOrigin: string;
 }
 
 /** High-resolution macro studio still of Team 23's populated final PCB for HomePage hero */
@@ -87,7 +85,6 @@ export const TEAM_FACULTY_ASSET: MediaAsset = {
   width: 1600,
   height: 1200,
   aspectRatio: 1.333,
-  sourceOrigin: 'Team 23 & ELEG103 Faculty Group Photo (SBME Fall 2026)',
 };
 
 // ============================================================================
@@ -115,7 +112,6 @@ export const FEATURED_AUDIO_ASSET: MediaAsset = {
   durationSec: 42.6,
   hasAudio: true,
   audioFeatured: true,
-  sourceOrigin: 'replace important.mp4',
 };
 
 /**
@@ -140,8 +136,6 @@ export const ESP32_TEST_ASSET: MediaAsset = {
   durationSec: 8.42,
   hasAudio: true,
   espTestNote: true,
-  sourceOrigin:
-    'Additional Assets/Milestone 3/Note for agent We use esp here to generate a signal and test the radio.mp4',
 };
 
 // ============================================================================
@@ -171,8 +165,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       aspectRatio: 1.774,
       durationSec: 26.13,
       hasAudio: true,
-      sourceOrigin:
-        'Additional Assets/Milestone 4/WhatsApp Video 2026-12-22 at 11.46.08 PM.mp4',
     },
     {
       id: 'home-enclosure-led-closeup',
@@ -191,8 +183,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       aspectRatio: 0.562,
       durationSec: 9.77,
       hasAudio: true,
-      sourceOrigin:
-        'Additional Assets/Milestone 4/WhatsApp Video 2026-12-22 at 11.47.38 PM.mp4',
     },
     {
       id: 'home-pcb-closeup-leds-ics',
@@ -208,7 +198,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1200,
       height: 900,
       aspectRatio: 1.333,
-      sourceOrigin: 'Studio Macro · Populated PCB ICs & LED Array',
     },
     {
       id: 'home-journey-m2-scope',
@@ -224,7 +213,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1024,
       height: 576,
       aspectRatio: 1.778,
-      sourceOrigin: 'OLD/public/assets/m2-scope-closeup.webp',
     },
     {
       id: 'home-journey-m1-sweep',
@@ -240,7 +228,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1024,
       height: 613,
       aspectRatio: 1.67,
-      sourceOrigin: 'OLD/public/assets/m1-sweep-mid.webp',
     },
     {
       id: 'home-dotboard-broadcast',
@@ -259,7 +246,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       aspectRatio: 1.925,
       durationSec: 22.33,
       hasAudio: true,
-      sourceOrigin: 'OLD/public/assets/m3-demo-broadcast.mp4',
     },
     {
       id: 'home-pcb-bottom-copper',
@@ -275,7 +261,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1200,
       height: 900,
       aspectRatio: 1.333,
-      sourceOrigin: 'Studio Macro · Etched Bottom Copper Layer',
     },
     {
       id: 'home-esp32-sweep-demo',
@@ -294,8 +279,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       aspectRatio: 1.778,
       durationSec: 65.5,
       hasAudio: false,
-      sourceOrigin:
-        'OLD/public/assets/m1-demo.mp4 (trimmed 18s–83.5s, scaled 960×540)',
     },
     {
       id: 'home-m2-breadboard-full',
@@ -311,7 +294,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1024,
       height: 768,
       aspectRatio: 1.333,
-      sourceOrigin: 'OLD/public/assets/m2-breadboard-full.webp',
     },
   ],
 
@@ -335,8 +317,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       aspectRatio: 1.778,
       durationSec: 65.5,
       hasAudio: false,
-      sourceOrigin:
-        'OLD/public/assets/m1-demo.mp4 (trimmed 18s–83.5s, scaled 960×540)',
     },
     {
       id: 'm1-coil-coupling-demo',
@@ -354,8 +334,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       aspectRatio: 1.774,
       durationSec: 24.63,
       hasAudio: false,
-      sourceOrigin:
-        'Additional Assets/Milestone 1/WhatsApp Video 2026-12-22 at 11.38.23 PM.mp4',
     },
     {
       id: 'm1-breadboard-esp32-setup',
@@ -370,8 +348,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1400,
       height: 787,
       aspectRatio: 1.779,
-      sourceOrigin:
-        'Additional Assets/Milestone 1/643874f6-9488-40b0-80b9-f161af6bdda6.jpeg',
     },
     {
       id: 'm1-sweep-mid',
@@ -386,7 +362,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1024,
       height: 613,
       aspectRatio: 1.67,
-      sourceOrigin: 'OLD/public/assets/m1-sweep-mid.webp',
     },
     {
       id: 'm1-sweep-low',
@@ -401,7 +376,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1024,
       height: 609,
       aspectRatio: 1.681,
-      sourceOrigin: 'OLD/public/assets/m1-sweep-low.webp',
     },
     {
       id: 'm1-sweep-high',
@@ -416,7 +390,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1024,
       height: 598,
       aspectRatio: 1.712,
-      sourceOrigin: 'OLD/public/assets/m1-sweep-high.webp',
     },
     {
       id: 'm1-esp32-controls',
@@ -431,7 +404,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 463,
       height: 866,
       aspectRatio: 0.535,
-      sourceOrigin: 'OLD/public/assets/m1-esp32-controls.webp',
     },
     {
       id: 'm1-esp32-monitor',
@@ -446,7 +418,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 463,
       height: 856,
       aspectRatio: 0.541,
-      sourceOrigin: 'OLD/public/assets/m1-esp32-monitor.webp',
     },
   ],
 
@@ -467,7 +438,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1024,
       height: 576,
       aspectRatio: 1.778,
-      sourceOrigin: 'OLD/public/assets/m2-scope-closeup.webp',
     },
     {
       id: 'm2-qucs-rf-amp',
@@ -482,7 +452,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1024,
       height: 593,
       aspectRatio: 1.727,
-      sourceOrigin: 'OLD/public/assets/m2-qucs-rf-amp.webp',
     },
     {
       id: 'm2-breadboard-full',
@@ -497,7 +466,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1024,
       height: 768,
       aspectRatio: 1.333,
-      sourceOrigin: 'OLD/public/assets/m2-breadboard-full.webp',
     },
     {
       id: 'm2-dotboard-rf-stage',
@@ -512,8 +480,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1086,
       height: 559,
       aspectRatio: 1.943,
-      sourceOrigin:
-        'Additional Assets/Milestone 2/WhatsApp Image 2026-12-22 at 11.52.26 PM.jpeg',
     },
     {
       id: 'm2-scope-bench',
@@ -528,7 +494,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 576,
       height: 1024,
       aspectRatio: 0.563,
-      sourceOrigin: 'OLD/public/assets/m2-scope-bench.webp',
     },
     {
       id: 'm2-breadboard-pot',
@@ -543,7 +508,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1024,
       height: 768,
       aspectRatio: 1.333,
-      sourceOrigin: 'OLD/public/assets/m2-breadboard-pot.webp',
     },
     {
       id: 'm2-breadboard-angle',
@@ -558,7 +522,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1024,
       height: 768,
       aspectRatio: 1.333,
-      sourceOrigin: 'OLD/public/assets/m2-breadboard-angle.webp',
     },
   ],
 
@@ -583,7 +546,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       aspectRatio: 1.925,
       durationSec: 22.33,
       hasAudio: true,
-      sourceOrigin: 'OLD/public/assets/m3-demo-broadcast.mp4',
     },
     {
       id: 'm3-dotboard-tuning',
@@ -601,7 +563,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       aspectRatio: 1.779,
       durationSec: 11.48,
       hasAudio: true,
-      sourceOrigin: 'OLD/public/assets/m3-demo-alt.mp4',
     },
     {
       id: 'm3-dotboard-unified',
@@ -616,7 +577,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1024,
       height: 665,
       aspectRatio: 1.54,
-      sourceOrigin: 'OLD/public/assets/m3-dotboard.webp',
     },
     {
       id: 'm3-qucs-audio-amp',
@@ -631,52 +591,100 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1024,
       height: 593,
       aspectRatio: 1.727,
-      sourceOrigin: 'OLD/public/assets/m3-qucs-audio-amp.webp',
+    },
+    {
+      id: 'm3-dotboard-assembly',
+      page: 'm3',
+      type: 'image',
+      src: assetUrl('media/m3/m3-dotboard-assembly.webp'),
+      title: 'Dot-Board Assembly — RF & LM386 Audio Stage',
+      caption:
+        "Top-down view of Team 23's hand-soldered dot-board combining the dual-2N3904 RF amplifier and LM386N-1 audio power stage with rotary RF gain (RV1), volume control (RV2), and local decoupling capacitors.",
+      badge: 'Dot-Board',
+      bentoSpan: 'wide',
+      width: 1400,
+      height: 910,
+      aspectRatio: 1.538,
     },
   ],
 
   /**
-   * Milestone 4 — 4-LED Signal Meter & Final Enclosed Radio (3 videos + 4 real hardware images; ZERO Proteus renders).
+   * Milestone 4 — 4-LED Signal Meter & Final Enclosed Radio.
    */
   m4: [
     FEATURED_AUDIO_ASSET,
     {
-      id: 'm4-balcony-reception',
-      page: 'm4',
-      type: 'video',
-      src: assetUrl('media/m4/m4-balcony-reception.mp4'),
-      poster: assetUrl('media/m4/m4-balcony-reception.poster.webp'),
-      title: 'Outdoor Balcony Reception',
-      caption:
-        'Field test operating the enclosed 9 V AM receiver outdoors on a balcony, demonstrating directional ferrite-rod alignment, clear station audio, and live LED meter response.',
-      badge: 'Outdoor Test',
-      bentoSpan: 'tall',
-      width: 576,
-      height: 768,
-      aspectRatio: 0.75,
-      durationSec: 20.6,
-      hasAudio: true,
-      sourceOrigin:
-        'OLD/public/assets/m4-final-demo-1.mp4 (rotation -90° baked into pixels)',
-    },
-    {
-      id: 'm4-enclosure-led-closeup',
+      id: 'm4-outdoor-balcony-reception',
       page: 'm4',
       type: 'video',
       src: assetUrl('media/m4/m4-enclosure-led-closeup.mp4'),
       poster: assetUrl('media/m4/m4-enclosure-led-closeup.poster.webp'),
-      title: '4-LED Enclosure Close-Up',
+      title: 'Outdoor Balcony Reception',
       caption:
-        'Daylight close-up of the custom matte-black enclosure showing front-panel ergonomics, tuning and volume control access, and crisp visual progression across LEDs D6–D9.',
-      badge: 'Enclosure',
+        'Field test operating the enclosed 9 V AM receiver outdoors on a balcony, demonstrating directional ferrite-rod alignment, clear station audio, and live LED meter response.',
+      badge: 'Outdoor Test',
       bentoSpan: 'tall',
       width: 478,
       height: 850,
       aspectRatio: 0.562,
       durationSec: 9.77,
       hasAudio: true,
-      sourceOrigin:
-        'Additional Assets/Milestone 4/WhatsApp Video 2026-12-22 at 11.47.38 PM.mp4',
+    },
+    {
+      id: 'm4-pcb-inside-enclosure',
+      page: 'm4',
+      type: 'image',
+      src: assetUrl('media/m4/m4-pcb-inside-enclosure.webp'),
+      title: 'Final Etched PCB Inside Enclosure',
+      caption:
+        'Populated single-sided etched PCB mounted inside the custom black enclosure, showing the ferrite rod antenna, board-mounted VC1, edge-aligned potentiometers, LM386/LM358/LM339 ICs, and color-coded LED bar.',
+      badge: 'Final PCB',
+      bentoSpan: 'wide',
+      width: 1400,
+      height: 1048,
+      aspectRatio: 1.336,
+    },
+    {
+      id: 'm4-enclosed-live-led-meter',
+      page: 'm4',
+      type: 'image',
+      src: assetUrl('media/m4/m4-enclosed-live-led-meter.webp'),
+      title: 'Enclosed 9 V Receiver — Live LED Meter',
+      caption:
+        'Overhead view of the enclosed 9 V AM receiver with blue reference LED D5 and all four signal-strength LEDs (D6 Red → D7 Orange → D8 Yellow → D9 Green) illuminated during live reception.',
+      badge: 'Live Meter',
+      bentoSpan: 'wide',
+      width: 1400,
+      height: 1048,
+      aspectRatio: 1.336,
+    },
+    {
+      id: 'm4-copper-toner-transfer',
+      page: 'm4',
+      type: 'image',
+      src: assetUrl('media/m4/m4-copper-toner-transfer.webp'),
+      title: 'Copper-Clad Toner Transfer Before Etching',
+      caption:
+        'Single-sided copper-clad board immediately after toner transfer and touch-up prior to ferric-chloride etching, defining all unified 9 V receiver traces and IC footprints.',
+      badge: 'Fabrication',
+      bentoSpan: 'wide',
+      width: 1400,
+      height: 964,
+      aspectRatio: 1.452,
+    },
+    {
+      id: 'm4-pcb-cad-layout',
+      page: 'm4',
+      type: 'image',
+      src: assetUrl('media/m4/m4-pcb-cad-layout.webp'),
+      title: 'Single-Sided PCB CAD Layout',
+      caption:
+        'Single-sided copper trace routing and component placement layout combining the LC tank interface, dual-stage RF amplifier, LM386 audio stage, and LM358/LM339 4-LED signal meter with J1/J2 jumpers.',
+      badge: 'CAD Layout',
+      bentoSpan: 'square',
+      width: 787,
+      height: 580,
+      aspectRatio: 1.357,
     },
     {
       id: 'm4-enclosure-hero',
@@ -691,8 +699,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 478,
       height: 420,
       aspectRatio: 1.138,
-      sourceOrigin:
-        'Additional Assets/Milestone 4/WhatsApp Video 2026-12-22 at 11.47.38 PM.mp4 (frame @ 6.0s, cropped)',
     },
     {
       id: 'm4-real-pcb-populated',
@@ -707,8 +713,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 360,
       height: 368,
       aspectRatio: 0.978,
-      sourceOrigin:
-        'Additional Assets/Milestone 4/WhatsApp Video 2026-12-22 at 11.46.08 PM.mp4 (frame @ 3.0s, cropped)',
     },
     {
       id: 'm4-pcb-closeup-leds-ics',
@@ -723,7 +727,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1200,
       height: 900,
       aspectRatio: 1.333,
-      sourceOrigin: 'Studio Macro · Populated PCB ICs & LED Array',
     },
     {
       id: 'm4-pcb-bottom-copper',
@@ -738,7 +741,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1200,
       height: 900,
       aspectRatio: 1.333,
-      sourceOrigin: 'Studio Macro · Etched Bottom Copper Layer',
     },
   ],
 };

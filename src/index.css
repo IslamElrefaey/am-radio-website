@@ -534,40 +534,41 @@
   animation: schSymbolReveal 220ms ease-out 50ms both;
 }
 
-/* Static high-contrast dashed signal trace at rest (0 idle RecalcStyle / 0 SVG repaints);
-   smoothly animates live signal flow ONLY while actively hovering/inspecting a component or zone */
-.sch-signal-pulse {
-  stroke-dasharray: 0.018 0.024;
+/* Dual-layer glowing schematic signal flow: subtle dashed base trace + bright travelling pulse
+   driven strictly by CSS @keyframes, gated by IntersectionObserver (data-in-view) & modal pause */
+.sch-signal-base {
+  stroke-dasharray: 0.014 0.02;
   stroke-dashoffset: 0;
-  opacity: 0.36;
-  animation: none;
+  opacity: 0.24;
+}
+
+.sch-signal-pulse {
+  stroke-dasharray: 0.14 0.86;
+  stroke-dashoffset: 0.14;
+  opacity: 0.88;
+  filter: drop-shadow(0 0 4px var(--accent-hex, #22c55e));
+  animation: schSignalPulse 3.6s linear 260ms infinite;
+  animation-play-state: paused;
 }
 
 .sch-signal-pulse-secondary {
-  stroke-dasharray: 0.016 0.024;
-  stroke-dashoffset: 0;
-  opacity: 0.28;
-  animation: none;
-}
-
-svg[data-schematic-active="true"] .sch-signal-pulse {
-  stroke-dasharray: 0.14 1;
-  stroke-dashoffset: 0.14;
-  opacity: 0.78;
-  animation: schSignalPulse 4.2s linear infinite;
-}
-
-svg[data-schematic-active="true"] .sch-signal-pulse-secondary {
-  stroke-dasharray: 0.12 1;
+  stroke-dasharray: 0.12 0.88;
   stroke-dashoffset: 0.12;
-  opacity: 0.62;
-  animation: schSignalPulse 4.4s linear 0.6s infinite;
+  opacity: 0.72;
+  filter: drop-shadow(0 0 3px var(--accent-hex, #22c55e));
+  animation: schSignalPulse 3.9s linear 1.2s infinite;
+  animation-play-state: paused;
+}
+
+svg[data-in-view="true"] .sch-signal-pulse,
+svg[data-in-view="true"] .sch-signal-pulse-secondary {
+  animation-play-state: running;
 }
 
 /* Pause background page schematic pulses behind open portal modals (portals mount outside <main>) */
-html[data-modal-open="true"] main svg[data-schematic-active="true"] .sch-signal-pulse,
-html[data-modal-open="true"] main svg[data-schematic-active="true"] .sch-signal-pulse-secondary {
-  animation-play-state: paused;
+html[data-modal-open="true"] main svg .sch-signal-pulse,
+html[data-modal-open="true"] main svg .sch-signal-pulse-secondary {
+  animation-play-state: paused !important;
 }
 
 /* ============================================================================

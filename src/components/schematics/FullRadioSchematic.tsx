@@ -363,9 +363,24 @@ export function FullRadioSchematic({
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
+  const [isInView, setIsInView] = useState(true);
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+
+  // Pause CSS signal-pulse animations whenever full schematic scrolls off-screen
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setIsInView(entries[0]?.isIntersecting ?? true);
+      },
+      { rootMargin: '40px', threshold: 0.01 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // Phase 5: Rapid ~350ms left-to-right SVG wire draw-on with subtle 0–90ms stagger
   useLayoutEffect(() => {
@@ -686,6 +701,7 @@ export function FullRadioSchematic({
             ref={svgRef}
             viewBox="0 0 1560 760"
             preserveAspectRatio="xMidYMid meet"
+            data-in-view={isInView ? 'true' : 'false'}
             data-schematic-active={hoveredId || activeZone !== 'all' ? 'true' : undefined}
             onMouseOver={handleSvgMouseOver}
             onMouseLeave={handleSvgMouseLeave}
@@ -766,16 +782,26 @@ export function FullRadioSchematic({
                 <polyline points="298,446 298,384 892,384 892,96" stroke="#22C55E" />
               </g>
 
-              {/* Phase 6: Calm Live Signal Flow Pulse (M1 Tank -> M2 RF -> M3 Audio Speaker + M4 Meter Chain) */}
+              {/* Dual-layer Live Signal Flow Pulse (M1 Tank -> M2 RF -> M3 Audio Speaker + M4 Meter Chain) */}
               <path
                 data-signal-pulse="true"
                 pathLength={1}
                 d="M 72 136 L 116 136 L 116 162 L 214 162 L 214 220 L 477 220 L 477 194 L 522 194 L 522 220 L 610 220 L 610 198 L 805 198 L 944 198 L 944 234 L 1156 234 L 1246 222 L 1488 222"
                 fill="none"
                 stroke="var(--accent-hex, #22C55E)"
-                strokeWidth={2.6}
+                strokeWidth={2}
                 strokeLinecap="round"
-                opacity={0.7}
+                pointerEvents="none"
+                className="sch-signal-base"
+              />
+              <path
+                data-signal-pulse="true"
+                pathLength={1}
+                d="M 72 136 L 116 136 L 116 162 L 214 162 L 214 220 L 477 220 L 477 194 L 522 194 L 522 220 L 610 220 L 610 198 L 805 198 L 944 198 L 944 234 L 1156 234 L 1246 222 L 1488 222"
+                fill="none"
+                stroke="var(--accent-hex, #22C55E)"
+                strokeWidth={2.8}
+                strokeLinecap="round"
                 pointerEvents="none"
                 className="sch-signal-pulse"
               />
@@ -785,9 +811,19 @@ export function FullRadioSchematic({
                 d="M 724 198 L 724 380 L 544 380 L 544 610 L 690 610 L 756 582 L 1064 582 L 1064 514 L 1148 506 L 1258 506"
                 fill="none"
                 stroke="var(--accent-hex, #22C55E)"
-                strokeWidth={2.4}
+                strokeWidth={1.8}
                 strokeLinecap="round"
-                opacity={0.62}
+                pointerEvents="none"
+                className="sch-signal-base"
+              />
+              <path
+                data-signal-pulse="true"
+                pathLength={1}
+                d="M 724 198 L 724 380 L 544 380 L 544 610 L 690 610 L 756 582 L 1064 582 L 1064 514 L 1148 506 L 1258 506"
+                fill="none"
+                stroke="var(--accent-hex, #22C55E)"
+                strokeWidth={2.5}
+                strokeLinecap="round"
                 pointerEvents="none"
                 className="sch-signal-pulse-secondary"
               />

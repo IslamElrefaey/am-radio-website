@@ -238,9 +238,6 @@ export function CinemaLightbox({
                 <p className="text-sm leading-relaxed text-[#A1A1AA] sm:text-[15px]">
                   {activeItem.caption}
                 </p>
-                <p className="truncate pt-0.5 font-mono text-xs text-zinc-500">
-                  Source: {activeItem.sourceOrigin}
-                </p>
               </div>
 
               {canNavigate ? (

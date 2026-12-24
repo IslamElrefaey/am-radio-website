@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 export interface InteractiveSchematicProps {
   milestone: 'm1' | 'm2' | 'm3' | 'm4';
@@ -440,7 +440,23 @@ export function InteractiveSchematic({ milestone, className = '' }: InteractiveS
     m4: null,
   });
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [isInView, setIsInView] = useState(true);
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+
+  // Pause CSS signal-pulse animations whenever diagram scrolls off-screen
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setIsInView(entries[0]?.isIntersecting ?? true);
+      },
+      { rootMargin: '40px', threshold: 0.01 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // Phase 5: Rapid ~350ms left-to-right SVG wire draw-on with subtle 0–90ms stagger
   useLayoutEffect(() => {
@@ -559,13 +575,14 @@ export function InteractiveSchematic({ milestone, className = '' }: InteractiveS
   const hi = (id: string) => activeId === id;
 
   return (
-    <div className={`flex h-full w-full flex-col overflow-hidden bg-[#09090B] ${className}`}>
+    <div ref={containerRef} className={`flex h-full w-full flex-col overflow-hidden bg-[#09090B] ${className}`}>
       {/* Drafting SVG Canvas */}
       <div className="relative flex h-full w-full flex-1 items-center justify-center overflow-hidden bg-[#09090B] p-3 sm:p-5">
         <svg
           ref={svgRef}
           viewBox="0 0 960 400"
           preserveAspectRatio="xMidYMid meet"
+          data-in-view={isInView ? 'true' : 'false'}
           data-schematic-active={activeId ? 'true' : undefined}
           onMouseOver={handleSvgMouseOver}
           onMouseLeave={handleSvgMouseLeave}
@@ -625,16 +642,26 @@ export function InteractiveSchematic({ milestone, className = '' }: InteractiveS
                 </text>
               </g>
 
-              {/* Phase 6: Calm Live Signal Flow Pulse (LC Tank -> 1N60P Detector -> TP3) */}
+              {/* Dual-layer Live Signal Flow Pulse (LC Tank -> 1N60P Detector -> TP3) */}
               <path
                 data-signal-pulse="true"
                 pathLength={1}
                 d="M 218 292 L 218 140 L 512 140 L 826 140"
                 fill="none"
                 stroke="var(--accent-hex, #EF4444)"
-                strokeWidth={2.5}
+                strokeWidth={2}
                 strokeLinecap="round"
-                opacity={0.72}
+                pointerEvents="none"
+                className="sch-signal-base"
+              />
+              <path
+                data-signal-pulse="true"
+                pathLength={1}
+                d="M 218 292 L 218 140 L 512 140 L 826 140"
+                fill="none"
+                stroke="var(--accent-hex, #EF4444)"
+                strokeWidth={2.6}
+                strokeLinecap="round"
                 pointerEvents="none"
                 className="sch-signal-pulse"
               />
@@ -730,16 +757,26 @@ export function InteractiveSchematic({ milestone, className = '' }: InteractiveS
           {/* ============================================================== */}
           {milestone === 'm2' && (
             <g data-schematic-circuit="true">
-              {/* Phase 6: Calm Live Signal Flow Pulse (RV1 -> Q1 -> Q2 -> 1N4148 Detector -> LEVEL & OUT) */}
+              {/* Dual-layer Live Signal Flow Pulse (RV1 -> Q1 -> Q2 -> 1N4148 Detector -> LEVEL & OUT) */}
               <path
                 data-signal-pulse="true"
                 pathLength={1}
                 d="M 68 188 L 154 188 L 154 232 L 350 232 L 350 180 L 416 180 L 416 232 L 526 232 L 526 178 L 882 178"
                 fill="none"
                 stroke="var(--accent-hex, #F97316)"
-                strokeWidth={2.4}
+                strokeWidth={2}
                 strokeLinecap="round"
-                opacity={0.7}
+                pointerEvents="none"
+                className="sch-signal-base"
+              />
+              <path
+                data-signal-pulse="true"
+                pathLength={1}
+                d="M 68 188 L 154 188 L 154 232 L 350 232 L 350 180 L 416 180 L 416 232 L 526 232 L 526 178 L 882 178"
+                fill="none"
+                stroke="var(--accent-hex, #F97316)"
+                strokeWidth={2.6}
+                strokeLinecap="round"
                 pointerEvents="none"
                 className="sch-signal-pulse"
               />
@@ -869,16 +906,26 @@ export function InteractiveSchematic({ milestone, className = '' }: InteractiveS
           {/* ============================================================== */}
           {milestone === 'm3' && (
             <g data-schematic-circuit="true">
-              {/* Phase 6: Calm Live Signal Flow Pulse (Audio IN -> RV2 -> R7 -> LM386 -> Choke/C10 -> Speaker) */}
+              {/* Dual-layer Live Signal Flow Pulse (Audio IN -> RV2 -> R7 -> LM386 -> Choke/C10 -> Speaker) */}
               <path
                 data-signal-pulse="true"
                 pathLength={1}
                 d="M 74 204 L 142 204 L 142 226 L 444 226 L 554 202 L 858 202 L 858 242"
                 fill="none"
                 stroke="var(--accent-hex, #EAB308)"
-                strokeWidth={2.4}
+                strokeWidth={2}
                 strokeLinecap="round"
-                opacity={0.7}
+                pointerEvents="none"
+                className="sch-signal-base"
+              />
+              <path
+                data-signal-pulse="true"
+                pathLength={1}
+                d="M 74 204 L 142 204 L 142 226 L 444 226 L 554 202 L 858 202 L 858 242"
+                fill="none"
+                stroke="var(--accent-hex, #EAB308)"
+                strokeWidth={2.6}
+                strokeLinecap="round"
                 pointerEvents="none"
                 className="sch-signal-pulse"
               />
@@ -1010,16 +1057,26 @@ export function InteractiveSchematic({ milestone, className = '' }: InteractiveS
           {/* ============================================================== */}
           {milestone === 'm4' && (
             <g data-schematic-circuit="true">
-              {/* Phase 6: Calm Live Signal Flow Pulse (LEVEL -> LM358 Zero-Subtractor -> v_M -> LM339 4-LED Ladder) */}
+              {/* Dual-layer Live Signal Flow Pulse (LEVEL -> LM358 Zero-Subtractor -> v_M -> LM339 4-LED Ladder) */}
               <path
                 data-signal-pulse="true"
                 pathLength={1}
                 d="M 278 270 L 424 270 L 498 252 L 664 252 L 664 128 L 734 120 L 794 120"
                 fill="none"
                 stroke="var(--accent-hex, #22C55E)"
-                strokeWidth={2.4}
+                strokeWidth={2}
                 strokeLinecap="round"
-                opacity={0.72}
+                pointerEvents="none"
+                className="sch-signal-base"
+              />
+              <path
+                data-signal-pulse="true"
+                pathLength={1}
+                d="M 278 270 L 424 270 L 498 252 L 664 252 L 664 128 L 734 120 L 794 120"
+                fill="none"
+                stroke="var(--accent-hex, #22C55E)"
+                strokeWidth={2.6}
+                strokeLinecap="round"
                 pointerEvents="none"
                 className="sch-signal-pulse"
               />
@@ -1029,9 +1086,19 @@ export function InteractiveSchematic({ milestone, className = '' }: InteractiveS
                 d="M 278 270 L 424 270 L 498 252 L 664 252 L 664 308 L 734 300 L 794 300"
                 fill="none"
                 stroke="var(--accent-hex, #22C55E)"
-                strokeWidth={2}
+                strokeWidth={1.8}
                 strokeLinecap="round"
-                opacity={0.56}
+                pointerEvents="none"
+                className="sch-signal-base"
+              />
+              <path
+                data-signal-pulse="true"
+                pathLength={1}
+                d="M 278 270 L 424 270 L 498 252 L 664 252 L 664 308 L 734 300 L 794 300"
+                fill="none"
+                stroke="var(--accent-hex, #22C55E)"
+                strokeWidth={2.2}
+                strokeLinecap="round"
                 pointerEvents="none"
                 className="sch-signal-pulse-secondary"
               />
