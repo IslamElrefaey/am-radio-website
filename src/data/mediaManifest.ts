@@ -592,20 +592,6 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       height: 593,
       aspectRatio: 1.727,
     },
-    {
-      id: 'm3-dotboard-assembly',
-      page: 'm3',
-      type: 'image',
-      src: assetUrl('media/m3/m3-dotboard-assembly.webp'),
-      title: 'Dot-Board Assembly — RF & LM386 Audio Stage',
-      caption:
-        "Top-down view of Team 23's hand-soldered dot-board combining the dual-2N3904 RF amplifier and LM386N-1 audio power stage with rotary RF gain (RV1), volume control (RV2), and local decoupling capacitors.",
-      badge: 'Dot-Board',
-      bentoSpan: 'wide',
-      width: 1400,
-      height: 910,
-      aspectRatio: 1.538,
-    },
   ],
 
   /**
