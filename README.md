@@ -12,7 +12,7 @@
 
 <br />
 
-**[Live Interactive Showcase →]((https://am-radio-website.vercel.app/))**
+**[Live Interactive Showcase →](https://am-radio-website.vercel.app/)**
 
 <br />
 
