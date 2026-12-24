@@ -144,8 +144,8 @@ export const ESP32_TEST_ASSET: MediaAsset = {
 
 export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
   /**
-   * Home 9-Tile Multi-Video Asymmetric Mosaic Highlight Reel (12-column grid:
-   * 4 looping ambient highlight videos + 5 sharpest hardware stills; zero Proteus renders).
+   * Home 13-Tile Multi-Video Asymmetric Mosaic Highlight Reel (12-column grid:
+   * 4 looping ambient highlight videos + 9 sharpest hardware stills).
    */
   home: [
     {
@@ -294,6 +294,66 @@ export const MEDIA_MANIFEST: Record<MediaPageId, MediaAsset[]> = {
       width: 1024,
       height: 768,
       aspectRatio: 1.333,
+    },
+    {
+      id: 'home-enclosed-live-led-meter',
+      page: 'home',
+      type: 'image',
+      src: assetUrl('media/m4/m4-enclosed-live-led-meter.webp'),
+      title: 'Enclosed 9 V Receiver — Live LED Meter',
+      caption:
+        'Overhead view of the enclosed 9 V AM receiver powered by a single battery with glowing blue reference LED D5 and all four signal-strength LEDs (D6 Red → D7 Orange → D8 Yellow → D9 Green) illuminated.',
+      badge: 'M4 · Live Meter',
+      bentoSpan: 'wide',
+      mosaicClass: 'md:col-span-6 md:row-span-1',
+      width: 1400,
+      height: 1048,
+      aspectRatio: 1.336,
+    },
+    {
+      id: 'home-pcb-inside-enclosure',
+      page: 'home',
+      type: 'image',
+      src: assetUrl('media/m4/m4-pcb-inside-enclosure.webp'),
+      title: 'Final Etched PCB Inside Enclosure',
+      caption:
+        'Top-down close-up of the hand-soldered single-sided etched PCB seated inside the matte-black enclosure, showing the ferrite rod coil, board-mounted VC1, rotary controls, DIP ICs, and 4-LED signal bar.',
+      badge: 'M4 · Final PCB',
+      bentoSpan: 'hero',
+      mosaicClass: 'md:col-span-6 md:row-span-2',
+      width: 1400,
+      height: 1048,
+      aspectRatio: 1.336,
+    },
+    {
+      id: 'home-pcb-cad-layout',
+      page: 'home',
+      type: 'image',
+      src: assetUrl('media/m4/m4-pcb-cad-layout.webp'),
+      title: 'CAD PCB Layout',
+      caption:
+        'Single-sided PCB copper routing with yellow traces and cyan silkscreen integrating the LC tank interface, dual-2N3904 RF amplifier, LM386 audio stage, and LM358/LM339 4-LED meter.',
+      badge: 'M4 · CAD Layout',
+      bentoSpan: 'square',
+      mosaicClass: 'md:col-span-3 md:row-span-1',
+      width: 787,
+      height: 580,
+      aspectRatio: 1.357,
+    },
+    {
+      id: 'home-copper-toner-transfer',
+      page: 'home',
+      type: 'image',
+      src: assetUrl('media/m4/m4-copper-toner-transfer.webp'),
+      title: 'Copper-Clad Toner Transfer',
+      caption:
+        'Raw single-sided copper-clad board immediately after toner transfer and touch-up prior to ferric-chloride etching.',
+      badge: 'M4 · Fabrication',
+      bentoSpan: 'square',
+      mosaicClass: 'md:col-span-3 md:row-span-1',
+      width: 1400,
+      height: 964,
+      aspectRatio: 1.452,
     },
   ],
 

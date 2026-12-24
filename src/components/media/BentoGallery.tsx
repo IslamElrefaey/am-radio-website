@@ -210,7 +210,7 @@ function GalleryTile({
               loop
               playsInline
               preload={isAmbientMosaicVideo ? 'metadata' : 'none'}
-              className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+              className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
             />
           ) : (
             <img
@@ -218,7 +218,7 @@ function GalleryTile({
               alt={item.title}
               loading="lazy"
               decoding="async"
-              className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+              className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
             />
           )}
 
